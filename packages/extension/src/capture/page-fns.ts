@@ -1,0 +1,222 @@
+/**
+ * Functions that run inside the inspected page via Runtime.evaluate / callFunctionOn.
+ * Each one must be self-contained: it is sent as source text (fn.toString()).
+ */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+export type PageInfo = {
+  url: string;
+  title: string;
+  innerWidth: number;
+  innerHeight: number;
+  clientWidth: number;
+  dpr: number;
+  scrollX: number;
+  scrollY: number;
+  visualScale: number;
+};
+
+/** Pause animations/transitions, wait for fonts, optionally scroll to top. */
+export async function prepPage(scrollToTop: boolean): Promise<PageInfo> {
+  const w = window as any;
+  const anims = (document as any).getAnimations ? (document as any).getAnimations() : [];
+  w.__irisPaused = anims.filter((a: any) => a.playState === 'running');
+  w.__irisPaused.forEach((a: any) => a.pause());
+  const style = document.createElement('style');
+  style.id = '__iris_capture_style';
+  style.textContent = '*,*::before,*::after{caret-color:transparent!important}';
+  document.documentElement.appendChild(style);
+  w.__irisScroll = [window.scrollX, window.scrollY];
+  if (scrollToTop) window.scrollTo(0, 0);
+  try {
+    await (document as any).fonts.ready;
+  } catch {
+    /* ignore */
+  }
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  return {
+    url: location.href,
+    title: document.title,
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    clientWidth: document.documentElement.clientWidth,
+    dpr: window.devicePixelRatio,
+    scrollX: window.scrollX,
+    scrollY: window.scrollY,
+    visualScale: window.visualViewport ? window.visualViewport.scale : 1,
+  };
+}
+
+/** Undo prepPage and remove the picker's root marker. */
+export function restorePage(rootAttr: string): boolean {
+  const w = window as any;
+  (w.__irisPaused || []).forEach((a: any) => {
+    try {
+      a.play();
+    } catch {
+      /* ignore */
+    }
+  });
+  w.__irisPaused = null;
+  document.getElementById('__iris_capture_style')?.remove();
+  if (w.__irisScroll) window.scrollTo(w.__irisScroll[0], w.__irisScroll[1]);
+  document.querySelectorAll('[' + rootAttr + ']').forEach((el) => el.removeAttribute(rootAttr));
+  return true;
+}
+
+/** Ascent/descent for CSS font shorthands, via canvas. */
+export function fontMetrics(specs: string[]): [number, number][] {
+  const ctx = document.createElement('canvas').getContext('2d')!;
+  return specs.map((s) => {
+    ctx.font = s;
+    const m = ctx.measureText('Hg');
+    return [m.fontBoundingBoxAscent, m.fontBoundingBoxDescent];
+  });
+}
+
+export type FontFaceSrc = { family: string; weight: string; style: string; src: string };
+
+/** @font-face rules readable from same-origin stylesheets. */
+export function fontFaceSources(): FontFaceSrc[] {
+  const out: FontFaceSrc[] = [];
+  const walk = (rules: CSSRuleList, base: string) => {
+    for (const r of Array.from(rules)) {
+      if (r instanceof CSSFontFaceRule) {
+        const st = r.style;
+        const src = st.getPropertyValue('src');
+        const m = /url\(\s*["']?([^"')]+)["']?\s*\)/.exec(src);
+        let url = '';
+        if (m) {
+          try {
+            url = new URL(m[1], base).href;
+          } catch {
+            url = m[1];
+          }
+        }
+        out.push({
+          family: st.getPropertyValue('font-family').replace(/^["']|["']$/g, '').trim(),
+          weight: st.getPropertyValue('font-weight') || '400',
+          style: st.getPropertyValue('font-style') || 'normal',
+          src: url,
+        });
+      } else if ((r as any).cssRules) {
+        walk((r as any).cssRules, base);
+      }
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      walk(sheet.cssRules, sheet.href || document.baseURI);
+    } catch {
+      /* cross-origin sheet */
+    }
+  }
+  return out;
+}
+
+export type SvgResult = { markup: string; title: string; hasText: boolean; unresolvedUse: number };
+
+/**
+ * Serialize an inline <svg> (`this`) with computed presentation values inlined,
+ * <use> references resolved, and page CSS dropped.
+ */
+export function serializeSvg(this: SVGSVGElement): SvgResult {
+  const PROPS = [
+    'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-linecap',
+    'stroke-linejoin', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-miterlimit', 'opacity', 'clip-rule',
+    'stop-color', 'stop-opacity', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor',
+    'dominant-baseline', 'letter-spacing', 'visibility', 'mix-blend-mode',
+  ];
+  const NS = 'http://www.w3.org/2000/svg';
+  const root = this;
+  const clone = root.cloneNode(true) as SVGSVGElement;
+  const origEls = [root, ...Array.from(root.querySelectorAll('*'))];
+  const cloneEls = [clone, ...Array.from(clone.querySelectorAll('*'))];
+  const inline = (orig: Element, cl: Element) => {
+    const cs = getComputedStyle(orig);
+    if (cs.display === 'none') {
+      cl.setAttribute('data-iris-remove', '1');
+      return;
+    }
+    for (const p of PROPS) {
+      const v = cs.getPropertyValue(p);
+      if (v && v !== 'normal' && !(p === 'mix-blend-mode' && v === 'normal')) cl.setAttribute(p, v);
+    }
+    cl.removeAttribute('class');
+    cl.removeAttribute('style');
+  };
+  origEls.forEach((o, i) => {
+    if (cloneEls[i] && o.namespaceURI === NS) inline(o, cloneEls[i]);
+  });
+  let unresolvedUse = 0;
+  // Resolve <use> references against the page document.
+  for (const use of Array.from(clone.querySelectorAll('use'))) {
+    const idx = cloneEls.indexOf(use);
+    const origUse = origEls[idx] as SVGUseElement;
+    const href = use.getAttribute('href') || use.getAttribute('xlink:href') || '';
+    const target = href.startsWith('#') ? document.getElementById(href.slice(1)) : null;
+    if (!target) {
+      unresolvedUse++;
+      continue;
+    }
+    const cs = getComputedStyle(origUse);
+    const color = cs.color;
+    const g = document.createElementNS(NS, 'g');
+    for (const a of Array.from(use.attributes)) {
+      if (!['href', 'xlink:href', 'x', 'y', 'width', 'height'].includes(a.name)) g.setAttribute(a.name, a.value);
+    }
+    const x = parseFloat(use.getAttribute('x') || '0');
+    const y = parseFloat(use.getAttribute('y') || '0');
+    let content: Element;
+    if (target.tagName.toLowerCase() === 'symbol') {
+      const svg = document.createElementNS(NS, 'svg');
+      const vb = target.getAttribute('viewBox');
+      if (vb) svg.setAttribute('viewBox', vb);
+      const par = target.getAttribute('preserveAspectRatio');
+      if (par) svg.setAttribute('preserveAspectRatio', par);
+      svg.setAttribute('x', String(x));
+      svg.setAttribute('y', String(y));
+      svg.setAttribute('width', use.getAttribute('width') || '100%');
+      svg.setAttribute('height', use.getAttribute('height') || '100%');
+      for (const ch of Array.from(target.childNodes)) svg.appendChild(ch.cloneNode(true));
+      content = svg;
+    } else {
+      const c = target.cloneNode(true) as Element;
+      c.removeAttribute('id');
+      if (x || y) g.setAttribute('transform', `${g.getAttribute('transform') || ''} translate(${x} ${y})`.trim());
+      content = c;
+    }
+    for (const el of [content, ...Array.from(content.querySelectorAll('*'))]) {
+      for (const a of Array.from(el.attributes)) {
+        if (/^currentcolor$/i.test(a.value.trim())) el.setAttribute(a.name, color);
+      }
+      el.removeAttribute('class');
+      const st = el.getAttribute('style');
+      if (st) el.setAttribute('style', st.replace(/currentcolor/gi, color));
+    }
+    g.appendChild(content);
+    use.replaceWith(g);
+  }
+  clone.querySelectorAll('[data-iris-remove], style, script, foreignObject').forEach((e) => e.remove());
+  const rect = root.getBoundingClientRect();
+  clone.setAttribute('xmlns', NS);
+  clone.setAttribute('width', String(rect.width));
+  clone.setAttribute('height', String(rect.height));
+  clone.removeAttribute('x');
+  clone.removeAttribute('y');
+  const title = root.querySelector(':scope > title')?.textContent || '';
+  const hasText = !!root.querySelector('text');
+  return { markup: new XMLSerializer().serializeToString(clone), title, hasText, unresolvedUse };
+}
+
+/** Fetch text from the page context (fallback when the extension cannot fetch). */
+export async function fetchTextInPage(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    return await r.text();
+  } catch {
+    return null;
+  }
+}

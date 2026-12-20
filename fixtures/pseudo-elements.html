@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>pseudo-elements</title><style>
+body{margin:24px;font-family:Arial}
+.badge{position:relative;display:inline-block;padding:8px 14px;background:#e0e7ff}
+.badge::before{content:"";position:absolute;left:-6px;top:50%;width:12px;height:12px;margin-top:-6px;background:#4f46e5;border-radius:50%}
+.badge::after{content:" →";color:#4f46e5;font-weight:700}
+.quote::before{content:"“";font-size:40px;color:#ccc;vertical-align:-14px}
+ul{padding-left:20px}
+.req::after{content:"*";color:red;margin-left:2px}
+</style></head><body>
+<p><span class="badge">Badge</span></p>
+<p class="quote">Quoted text with a decorative mark.</p>
+<ul><li>First bullet</li><li>Second bullet</li></ul>
+<label class="req">Required field</label>
+</body></html>

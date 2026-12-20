@@ -1,0 +1,37 @@
+<html><head><title>broken-input</title><style>
+.f{filter:blur(2px);background:#faa;width:80px;height:30px}
+.c{clip-path:circle(40%);background:#afa;width:80px;height:80px}
+.m{-webkit-mask-image:linear-gradient(#000,transparent);mask-image:linear-gradient(#000,transparent);background:#aaf;width:80px;height:40px}
+.bi{border:10px solid;border-image:linear-gradient(red,blue) 1;width:60px;height:20px}
+.dot{border:3px dotted #333;width:60px;height:20px}
+.dbl{border:4px double #333;width:60px;height:20px}
+.skew{transform:skewX(20deg);background:#ddd;width:80px;height:20px}
+.rep{background:repeating-linear-gradient(45deg,#000 0 5px,#fff 5px 10px);width:80px;height:20px}
+.oklch{background:oklch(70% 0.1 200);width:80px;height:20px}
+.anim{animation:spin 1s linear infinite;width:20px;height:20px;background:#000}
+@keyframes spin{to{transform:rotate(360deg)}}
+.contents{display:contents}
+.zero{width:0;height:0}
+.hidden{visibility:hidden}
+.bgclip{background:linear-gradient(90deg,red,blue);-webkit-background-clip:text;color:transparent;font-size:24px}
+</style></head><body>
+<div class="f">filter</div><div class="c"></div><div class="m"></div><div class="bi"></div><div class="dot"></div><div class="dbl"></div>
+<div class="skew">skew</div><div class="rep"></div><div class="oklch"></div><div class="anim"></div>
+<div class="contents"><p>Inside display:contents</p></div>
+<div class="zero"></div><div style="display:none">never shown</div><div class="hidden">hidden <span style="visibility:visible">but this is visible</span></div>
+<p>Unclosed <b>bold <i>and italic</p>
+<p class="bgclip">Gradient text</p>
+<p dir="rtl">مرحبا بالعالم</p>
+<iframe srcdoc="<p>frame</p>" width="120" height="40"></iframe>
+<canvas width="50" height="20"></canvas>
+<video width="60" height="30"></video>
+<img src="missing.png" alt="Missing image" width="30" height="30">
+<img>
+<input value="Typed value" style="width:140px"> <textarea>Some text</textarea>
+<select><option>Choice</option></select>
+<button>Click me</button>
+<my-widget></my-widget>
+<script>
+customElements.define('my-widget', class extends HTMLElement { constructor(){ super(); const r=this.attachShadow({mode:'open'}); r.innerHTML='<style>b{color:teal}</style><b>Shadow DOM text</b>'; } });
+</script>
+<div style="width:30000px;height:2px;background:#000"></div>

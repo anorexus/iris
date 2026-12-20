@@ -1,0 +1,24 @@
+# Results
+
+## Phase 1: Extension capture (2026-12-21)
+
+Automated: 63 tests pass (`npm test`): schema validity, line boxes and range consistency for every text node, a reference screenshot per fixture, structural snapshots, and feature checks per fixture. There is also an extension e2e test that runs the built extension in Playwright Chromium.
+
+Baseline accuracy: on `typography`, every captured last-line baseline is within 0.5px of an in-browser baseline probe.
+
+Capture at 1024×768, dpr 1, Chrome 159:
+
+| Fixture | Schema | Nodes | Frames | Text | Lines | Images | SVG | Warnings (err/warn/info) | ms |
+|---|---|---|---|---|---|---|---|---|---|
+| boxes | valid | 15 | 14 | 0 | 0 | 1 | 0 | 0/1/1 | 60 |
+| typography | valid | 24 | 13 | 11 | 16 | 0 | 0 | 0/0/0 | 72 |
+| fonts-webfont | valid | 10 | 6 | 4 | 4 | 0 | 0 | 0/0/1 | 64 |
+| card | valid | 17 | 12 | 4 | 5 | 1 | 0 | 0/0/0 | 87 |
+| flex | valid | 36 | 24 | 12 | 12 | 0 | 0 | 0/0/0 | 54 |
+| svg-icons | valid | 9 | 4 | 1 | 1 | 0 | 4 | 0/0/0 | 49 |
+| pseudo-elements | valid | 18 | 11 | 7 | 7 | 0 | 0 | 0/0/1 | 56 |
+| landing | valid | 43 | 27 | 14 | 19 | 0 | 2 | 0/0/1 | 87 |
+| table-email | valid | 38 | 32 | 5 | 7 | 1 | 0 | 0/0/0 | 58 |
+| broken-input | valid | 37 | 22 | 11 | 11 | 4 | 0 | 0/16/3 | 75 |
+
+Figma accuracy scores: not applicable until Phase 3 (verification diff).

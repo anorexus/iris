@@ -1,0 +1,20 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><title>Iris</title></head>
+<body class="popup">
+  <h1>Iris</h1>
+  <p class="muted">Capture at the current window width. Resize the window to capture another width.</p>
+  <div class="actions">
+    <button id="full" class="primary">Capture full page</button>
+    <button id="pick">Select element…</button>
+  </div>
+  <p id="error" class="error" hidden></p>
+  <details>
+    <summary>About the “started debugging” bar</summary>
+    <p class="muted">Chrome shows a bar saying Iris is debugging this tab. Iris uses the Chrome debugger
+    to read exact layout, line boxes and fonts, which normal page scripts cannot see. It detaches as soon
+    as the capture finishes (usually under a second). Clicking “Cancel” on the bar stops the capture.
+    Nothing leaves your computer.</p>
+  </details>
+  <p><a href="viewer.html" target="_blank">Open last capture</a></p>
+  <script type="module" src="popup.js"></script>
+</body></html>

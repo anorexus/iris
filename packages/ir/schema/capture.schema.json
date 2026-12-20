@@ -1,0 +1,1116 @@
+{
+  "$ref": "#/definitions/Capture",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "BorderStyle": {
+      "enum": [
+        "none",
+        "solid",
+        "dashed",
+        "dotted",
+        "double",
+        "groove",
+        "ridge",
+        "inset",
+        "outset",
+        "hidden"
+      ],
+      "type": "string"
+    },
+    "Box": {
+      "additionalProperties": false,
+      "properties": {
+        "height": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "width",
+        "height"
+      ],
+      "type": "object"
+    },
+    "Capture": {
+      "additionalProperties": false,
+      "properties": {
+        "capturedAt": {
+          "type": "string"
+        },
+        "fonts": {
+          "items": {
+            "$ref": "#/definitions/FontUse"
+          },
+          "type": "array"
+        },
+        "mode": {
+          "enum": [
+            "full",
+            "selection"
+          ],
+          "type": "string"
+        },
+        "root": {
+          "$ref": "#/definitions/IRNode"
+        },
+        "screenshot": {
+          "additionalProperties": false,
+          "properties": {
+            "height": {
+              "type": "number"
+            },
+            "pngBase64": {
+              "type": "string"
+            },
+            "scale": {
+              "description": "PNG pixels per CSS px.",
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            },
+            "x": {
+              "description": "CSS px region of the page the PNG covers.",
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "pngBase64",
+            "x",
+            "y",
+            "width",
+            "height",
+            "scale"
+          ],
+          "type": "object"
+        },
+        "stats": {
+          "additionalProperties": false,
+          "properties": {
+            "durationMs": {
+              "type": "number"
+            },
+            "frames": {
+              "type": "number"
+            },
+            "images": {
+              "type": "number"
+            },
+            "nodes": {
+              "type": "number"
+            },
+            "svgs": {
+              "type": "number"
+            },
+            "texts": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "nodes",
+            "frames",
+            "texts",
+            "images",
+            "svgs",
+            "durationMs"
+          ],
+          "type": "object"
+        },
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "type": "number"
+        },
+        "viewport": {
+          "additionalProperties": false,
+          "properties": {
+            "dpr": {
+              "type": "number"
+            },
+            "height": {
+              "type": "number"
+            },
+            "width": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "dpr"
+          ],
+          "type": "object"
+        },
+        "warnings": {
+          "items": {
+            "$ref": "#/definitions/Warning"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "version",
+        "url",
+        "capturedAt",
+        "mode",
+        "viewport",
+        "root",
+        "fonts",
+        "screenshot",
+        "warnings",
+        "stats"
+      ],
+      "type": "object"
+    },
+    "ConicPaint": {
+      "additionalProperties": false,
+      "properties": {
+        "center": {
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "from": {
+          "description": "Starting angle in degrees, clockwise from up.",
+          "type": "number"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "conic",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "from",
+        "center",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "FontRef": {
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "description": "Family that actually rendered the text (platform font), else first CSS family.",
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/definitions/FontStyle"
+        },
+        "weight": {
+          "description": "Numeric CSS weight (100..900, may be fractional for variable fonts).",
+          "type": "number"
+        }
+      },
+      "required": [
+        "family",
+        "weight",
+        "style"
+      ],
+      "type": "object"
+    },
+    "FontStyle": {
+      "enum": [
+        "normal",
+        "italic",
+        "oblique"
+      ],
+      "type": "string"
+    },
+    "FontUse": {
+      "additionalProperties": false,
+      "properties": {
+        "cssFamily": {
+          "description": "The CSS font-family list as computed.",
+          "type": "string"
+        },
+        "family": {
+          "type": "string"
+        },
+        "isCustomFont": {
+          "type": "boolean"
+        },
+        "platformName": {
+          "description": "Platform font family reported by CSS.getPlatformFontsForNode.",
+          "type": "string"
+        },
+        "postScriptName": {
+          "type": "string"
+        },
+        "sourceUrl": {
+          "type": "string"
+        },
+        "style": {
+          "$ref": "#/definitions/FontStyle"
+        },
+        "uses": {
+          "description": "Number of text runs using it.",
+          "type": "number"
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "family",
+        "weight",
+        "style",
+        "cssFamily",
+        "uses"
+      ],
+      "type": "object"
+    },
+    "GradientStop": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/RGBA"
+        },
+        "position": {
+          "description": "0..1 along the gradient line (linear/radial) or around the circle (conic).",
+          "type": "number"
+        }
+      },
+      "required": [
+        "position",
+        "color"
+      ],
+      "type": "object"
+    },
+    "IRFrame": {
+      "additionalProperties": false,
+      "properties": {
+        "backdropBlur": {
+          "type": "number"
+        },
+        "blendMode": {
+          "type": "string"
+        },
+        "borders": {
+          "additionalProperties": false,
+          "properties": {
+            "bottom": {
+              "$ref": "#/definitions/Side"
+            },
+            "left": {
+              "$ref": "#/definitions/Side"
+            },
+            "right": {
+              "$ref": "#/definitions/Side"
+            },
+            "top": {
+              "$ref": "#/definitions/Side"
+            }
+          },
+          "required": [
+            "top",
+            "right",
+            "bottom",
+            "left"
+          ],
+          "type": "object"
+        },
+        "box": {
+          "$ref": "#/definitions/Box"
+        },
+        "children": {
+          "items": {
+            "$ref": "#/definitions/IRNode"
+          },
+          "type": "array"
+        },
+        "clip": {
+          "type": "boolean"
+        },
+        "fills": {
+          "items": {
+            "$ref": "#/definitions/Paint"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "layoutHints": {
+          "$ref": "#/definitions/LayoutHints"
+        },
+        "name": {
+          "type": "string"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "paintOrder": {
+          "type": "number"
+        },
+        "radius": {
+          "description": "[top-left, top-right, bottom-right, bottom-left] in px, after CSS overlap scaling.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "shadows": {
+          "items": {
+            "$ref": "#/definitions/Shadow"
+          },
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/definitions/Source"
+        },
+        "transform": {
+          "description": "2D matrix [a, b, c, d, e, f] around transformOrigin; box is the untransformed box.",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "transformOrigin": {
+          "additionalProperties": false,
+          "description": "Transform origin in CSS px relative to the box.",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "type": {
+          "const": "frame",
+          "type": "string"
+        }
+      },
+      "required": [
+        "borders",
+        "box",
+        "children",
+        "clip",
+        "fills",
+        "id",
+        "layoutHints",
+        "name",
+        "opacity",
+        "paintOrder",
+        "radius",
+        "shadows",
+        "source",
+        "type"
+      ],
+      "type": "object"
+    },
+    "IRImage": {
+      "additionalProperties": false,
+      "properties": {
+        "alt": {
+          "type": "string"
+        },
+        "blendMode": {
+          "type": "string"
+        },
+        "box": {
+          "$ref": "#/definitions/Box"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "objectFit": {
+          "type": "string"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "paintOrder": {
+          "type": "number"
+        },
+        "radius": {
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/definitions/Source"
+        },
+        "src": {
+          "description": "Original URL; empty for placeholders of canvas/video/iframe.",
+          "type": "string"
+        },
+        "transform": {
+          "description": "2D matrix [a, b, c, d, e, f] around transformOrigin; box is the untransformed box.",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "transformOrigin": {
+          "additionalProperties": false,
+          "description": "Transform origin in CSS px relative to the box.",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "type": {
+          "const": "image",
+          "type": "string"
+        }
+      },
+      "required": [
+        "box",
+        "id",
+        "name",
+        "objectFit",
+        "opacity",
+        "paintOrder",
+        "radius",
+        "source",
+        "src",
+        "type"
+      ],
+      "type": "object"
+    },
+    "IRNode": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/IRFrame"
+        },
+        {
+          "$ref": "#/definitions/IRText"
+        },
+        {
+          "$ref": "#/definitions/IRImage"
+        },
+        {
+          "$ref": "#/definitions/IRSvg"
+        }
+      ]
+    },
+    "IRSvg": {
+      "additionalProperties": false,
+      "properties": {
+        "blendMode": {
+          "type": "string"
+        },
+        "box": {
+          "$ref": "#/definitions/Box"
+        },
+        "id": {
+          "type": "string"
+        },
+        "markup": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "paintOrder": {
+          "type": "number"
+        },
+        "source": {
+          "$ref": "#/definitions/Source"
+        },
+        "transform": {
+          "description": "2D matrix [a, b, c, d, e, f] around transformOrigin; box is the untransformed box.",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "transformOrigin": {
+          "additionalProperties": false,
+          "description": "Transform origin in CSS px relative to the box.",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "type": {
+          "const": "svg",
+          "type": "string"
+        }
+      },
+      "required": [
+        "box",
+        "id",
+        "markup",
+        "name",
+        "opacity",
+        "paintOrder",
+        "source",
+        "type"
+      ],
+      "type": "object"
+    },
+    "IRText": {
+      "additionalProperties": false,
+      "properties": {
+        "align": {
+          "enum": [
+            "LEFT",
+            "CENTER",
+            "RIGHT",
+            "JUSTIFIED"
+          ],
+          "type": "string"
+        },
+        "blendMode": {
+          "type": "string"
+        },
+        "box": {
+          "$ref": "#/definitions/Box"
+        },
+        "characters": {
+          "description": "Rendered text (text-transform and white-space collapsing applied).",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/definitions/TextLine"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "opacity": {
+          "type": "number"
+        },
+        "paintOrder": {
+          "type": "number"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/definitions/TextRun"
+          },
+          "type": "array"
+        },
+        "source": {
+          "$ref": "#/definitions/Source"
+        },
+        "textShadows": {
+          "items": {
+            "$ref": "#/definitions/Shadow"
+          },
+          "type": "array"
+        },
+        "transform": {
+          "description": "2D matrix [a, b, c, d, e, f] around transformOrigin; box is the untransformed box.",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "transformOrigin": {
+          "additionalProperties": false,
+          "description": "Transform origin in CSS px relative to the box.",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "type": {
+          "const": "text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "align",
+        "box",
+        "characters",
+        "id",
+        "lines",
+        "name",
+        "opacity",
+        "paintOrder",
+        "runs",
+        "source",
+        "textShadows",
+        "type"
+      ],
+      "type": "object"
+    },
+    "LayoutHints": {
+      "additionalProperties": false,
+      "properties": {
+        "alignItems": {
+          "type": "string"
+        },
+        "display": {
+          "type": "string"
+        },
+        "flexDirection": {
+          "type": "string"
+        },
+        "flexWrap": {
+          "type": "string"
+        },
+        "gap": {
+          "description": "[row-gap, column-gap]",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "justifyContent": {
+          "type": "string"
+        },
+        "padding": {
+          "description": "[top, right, bottom, left]",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "position": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "display",
+        "padding",
+        "position"
+      ],
+      "type": "object"
+    },
+    "LinearPaint": {
+      "additionalProperties": false,
+      "description": "CSS angle in degrees: 0 points up (\"to top\"), 90 points right; clockwise.",
+      "properties": {
+        "angle": {
+          "type": "number"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "linear",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "angle",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "Paint": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/SolidPaint"
+        },
+        {
+          "$ref": "#/definitions/LinearPaint"
+        },
+        {
+          "$ref": "#/definitions/RadialPaint"
+        },
+        {
+          "$ref": "#/definitions/ConicPaint"
+        }
+      ],
+      "description": "Fills are ordered bottom -> top."
+    },
+    "RGBA": {
+      "additionalProperties": false,
+      "description": "Colour channels and alpha, each 0..1.",
+      "properties": {
+        "a": {
+          "type": "number"
+        },
+        "b": {
+          "type": "number"
+        },
+        "g": {
+          "type": "number"
+        },
+        "r": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "r",
+        "g",
+        "b",
+        "a"
+      ],
+      "type": "object"
+    },
+    "RadialPaint": {
+      "additionalProperties": false,
+      "properties": {
+        "center": {
+          "additionalProperties": false,
+          "description": "Centre as fractions of the box (0..1).",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "radius": {
+          "additionalProperties": false,
+          "description": "Radii of the ending shape in CSS px.",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        "shape": {
+          "enum": [
+            "circle",
+            "ellipse"
+          ],
+          "type": "string"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/definitions/GradientStop"
+          },
+          "type": "array"
+        },
+        "type": {
+          "const": "radial",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "shape",
+        "center",
+        "radius",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "Shadow": {
+      "additionalProperties": false,
+      "properties": {
+        "blur": {
+          "type": "number"
+        },
+        "color": {
+          "$ref": "#/definitions/RGBA"
+        },
+        "inset": {
+          "type": "boolean"
+        },
+        "spread": {
+          "description": "Always 0 for text shadows.",
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "inset",
+        "x",
+        "y",
+        "blur",
+        "spread",
+        "color"
+      ],
+      "type": "object"
+    },
+    "Side": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/RGBA"
+        },
+        "style": {
+          "$ref": "#/definitions/BorderStyle"
+        },
+        "width": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "width",
+        "style",
+        "color"
+      ],
+      "type": "object"
+    },
+    "SolidPaint": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/RGBA"
+        },
+        "type": {
+          "const": "solid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "color"
+      ],
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "classes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "role": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "tag",
+        "classes",
+        "selector"
+      ],
+      "type": "object"
+    },
+    "TextDecoration": {
+      "enum": [
+        "NONE",
+        "UNDERLINE",
+        "STRIKETHROUGH"
+      ],
+      "type": "string"
+    },
+    "TextLine": {
+      "additionalProperties": false,
+      "properties": {
+        "baseline": {
+          "description": "Absolute page y of the alphabetic baseline.",
+          "type": "number"
+        },
+        "end": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "start": {
+          "description": "Offsets into IRText.characters, end exclusive.",
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "x",
+        "y",
+        "width",
+        "height",
+        "baseline"
+      ],
+      "type": "object"
+    },
+    "TextRun": {
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "$ref": "#/definitions/RGBA"
+        },
+        "decoration": {
+          "$ref": "#/definitions/TextDecoration"
+        },
+        "end": {
+          "type": "number"
+        },
+        "font": {
+          "$ref": "#/definitions/FontRef"
+        },
+        "fontSize": {
+          "type": "number"
+        },
+        "href": {
+          "type": "string"
+        },
+        "letterSpacing": {
+          "description": "px",
+          "type": "number"
+        },
+        "lineHeight": {
+          "description": "px",
+          "type": "number"
+        },
+        "start": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "font",
+        "fontSize",
+        "lineHeight",
+        "letterSpacing",
+        "color",
+        "decoration"
+      ],
+      "type": "object"
+    },
+    "Warning": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "selector": {
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/definitions/WarningSeverity"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "selector",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "WarningSeverity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ],
+      "type": "string"
+    }
+  }
+}

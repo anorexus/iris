@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Iris: HTML to Figma",
+  "version": "0.1.0",
+  "description": "Capture a page or element as an Iris capture file for the Iris Figma plugin.",
+  "minimum_chrome_version": "120",
+  "action": { "default_popup": "popup.html", "default_title": "Iris capture" },
+  "background": { "service_worker": "background.js", "type": "module" },
+  "permissions": ["debugger", "activeTab", "scripting", "unlimitedStorage"],
+  "host_permissions": ["<all_urls>"]
+}

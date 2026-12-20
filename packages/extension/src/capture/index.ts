@@ -1,0 +1,275 @@
+/**
+ * capture(): drive CDP to produce an Iris IR capture.
+ * Works with any CDP transport: chrome.debugger in the extension, Playwright CDPSession in tests.
+ */
+import { IR_VERSION, type Capture, type FontUse, type IRNode, type Warning } from '@iris/ir/types';
+import { buildTree, fontSpecOf } from './build';
+import { firstFamily } from './css';
+import { fetchTextInPage, fontFaceSources, fontMetrics, prepPage, restorePage, serializeSvg, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
+import { Snap, STYLE_PROPS } from './snapshot';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export type Send = (method: string, params?: Record<string, unknown>) => Promise<any>;
+
+export const ROOT_ATTR = 'data-iris-root';
+
+export type CaptureOptions = {
+  mode: 'full' | 'selection';
+  /** Browser zoom factor (chrome.tabs.getZoom). Capture refuses anything but 1. */
+  zoom?: number;
+  /** Fetch text for <img src="*.svg">; defaults to fetching inside the page. */
+  fetchText?: (url: string) => Promise<string | null>;
+  onProgress?: (step: string) => void;
+};
+
+export class CaptureError extends Error {}
+
+async function evalPage<T>(send: Send, fn: (...a: any[]) => any, ...args: unknown[]): Promise<T> {
+  const r = await send('Runtime.evaluate', {
+    expression: `(${fn.toString()})(...${JSON.stringify(args)})`,
+    awaitPromise: true,
+    returnByValue: true,
+    userGesture: false,
+  });
+  if (r.exceptionDetails) throw new CaptureError(`Page script failed: ${r.exceptionDetails.exception?.description || r.exceptionDetails.text}`);
+  return r.result.value as T;
+}
+
+async function callOn<T>(send: Send, backendNodeId: number, fn: (...a: any[]) => any): Promise<T | null> {
+  try {
+    const { object } = await send('DOM.resolveNode', { backendNodeId });
+    const r = await send('Runtime.callFunctionOn', { objectId: object.objectId, functionDeclaration: fn.toString(), returnByValue: true });
+    await send('Runtime.releaseObject', { objectId: object.objectId }).catch(() => undefined);
+    if (r.exceptionDetails) return null;
+    return r.result.value as T;
+  } catch {
+    return null;
+  }
+}
+
+function pngSize(b64: string): { width: number; height: number } {
+  const bin = atob(b64.slice(0, 64));
+  const u32 = (o: number) => ((bin.charCodeAt(o) << 24) | (bin.charCodeAt(o + 1) << 16) | (bin.charCodeAt(o + 2) << 8) | bin.charCodeAt(o + 3)) >>> 0;
+  return { width: u32(16), height: u32(20) };
+}
+
+function walk(n: IRNode, f: (n: IRNode) => void) {
+  f(n);
+  if (n.type === 'frame') n.children.forEach((c) => walk(c, f));
+}
+
+export async function capture(send: Send, opts: CaptureOptions): Promise<Capture> {
+  const t0 = Date.now();
+  const progress = opts.onProgress || (() => undefined);
+  const warnings: Warning[] = [];
+  if (opts.zoom !== undefined && Math.abs(opts.zoom - 1) > 1e-6) {
+    throw new CaptureError(`Browser zoom is ${Math.round(opts.zoom * 100)}%. Reset it to 100% (Cmd/Ctrl+0) and capture again.`);
+  }
+
+  await send('DOM.enable');
+  await send('CSS.enable');
+  progress('Preparing page');
+  const info = await evalPage<PageInfo>(send, prepPage, opts.mode === 'full');
+  try {
+    if (Math.abs(info.visualScale - 1) > 1e-6) {
+      warnings.push({ code: 'pinch-zoom', message: `Pinch zoom is ${info.visualScale}; capture may be offset`, selector: 'html', severity: 'warning' });
+    }
+
+    progress('Reading layout');
+    const raw = await send('DOMSnapshot.captureSnapshot', {
+      computedStyles: [...STYLE_PROPS],
+      includePaintOrder: true,
+      includeDOMRects: true,
+      includeBlendedBackgroundColors: true,
+    });
+    const snap = new Snap(raw);
+    if (raw.documents.length > 1) {
+      warnings.push({ code: 'iframe', message: `${raw.documents.length - 1} iframe document(s) skipped`, selector: 'iframe', severity: 'warning' });
+    }
+
+    // Root node.
+    let rootNi = -1;
+    for (let i = 0; i < snap.count; i++) {
+      if (snap.nodeType(i) !== 1) continue;
+      if (opts.mode === 'full' ? snap.tag(i) === 'html' : ROOT_ATTR in snap.attrs(i)) {
+        rootNi = i;
+        break;
+      }
+    }
+    if (rootNi < 0) throw new CaptureError(opts.mode === 'full' ? 'No <html> element found' : 'No element selected');
+
+    // Font metrics for every distinct font used by text.
+    progress('Measuring fonts');
+    const specs = new Set<string>();
+    const textLayouts: number[] = [];
+    for (let li = 0; li < raw.documents[0].layout.nodeIndex.length; li++) {
+      if (snap.layoutText(li) !== null) textLayouts.push(li);
+    }
+    for (const li of textLayouts) {
+      const st = snap.hasStyle(li) ? snap.style(li) : null;
+      if (st) specs.add(fontSpecOf(st));
+      const ni = raw.documents[0].layout.nodeIndex[li];
+      const pli = snap.layout(snap.parent(ni));
+      if (pli !== undefined) specs.add(fontSpecOf(snap.style(pli)));
+    }
+    for (let i = 0; i < snap.count; i++) {
+      if (snap.nodeType(i) === 1 && /^(input|textarea)$/.test(snap.tag(i))) {
+        const li = snap.layout(i);
+        if (li !== undefined) specs.add(fontSpecOf(snap.style(li)));
+      }
+    }
+    const specList = [...specs];
+    const m = await evalPage<[number, number][]>(send, fontMetrics, specList);
+    const metrics = new Map(specList.map((s, i) => [s, m[i]] as [string, [number, number]]));
+
+    // SVG markup.
+    progress('Serializing SVG');
+    const inRoot = (ni: number) => {
+      for (let p = ni; p >= 0; p = snap.parent(p)) if (p === rootNi) return true;
+      return false;
+    };
+    const svgs = new Map<number, SvgResult | null>();
+    const svgImages = new Map<number, string | null>();
+    for (let i = 0; i < snap.count; i++) {
+      if (snap.nodeType(i) !== 1 || snap.layout(i) === undefined || !inRoot(i)) continue;
+      const tag = snap.tag(i);
+      if (tag === 'svg') {
+        // Only outermost <svg>.
+        let nested = false;
+        for (let p = snap.parent(i); p >= 0; p = snap.parent(p)) if (snap.nodeType(p) === 1 && snap.tag(p) === 'svg') nested = true;
+        if (nested) continue;
+        const r = await callOn<SvgResult>(send, snap.backendId(i), serializeSvg);
+        svgs.set(snap.backendId(i), r);
+      } else if (tag === 'img') {
+        const src = snap.rareString('currentSourceURL', i) || snap.attrs(i).src || '';
+        if (!/\.svg(\?|#|$)/i.test(src.split('?')[0]) && !src.startsWith('data:image/svg+xml')) continue;
+        let abs = src;
+        try {
+          abs = new URL(src, info.url).href;
+        } catch {
+          /* keep */
+        }
+        let text: string | null = null;
+        if (abs.startsWith('data:image/svg+xml')) {
+          const [, meta, data] = /^data:([^,]*),(.*)$/s.exec(abs) || [];
+          text = meta?.includes('base64') ? atob(data) : decodeURIComponent(data || '');
+        } else {
+          text = (opts.fetchText ? await opts.fetchText(abs).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchTextInPage, abs));
+        }
+        svgImages.set(snap.backendId(i), text && /<svg[\s>]/i.test(text) ? text : null);
+      }
+    }
+
+    progress('Building tree');
+    const built = buildTree({ snap, rootNi, mode: opts.mode, viewportWidth: info.clientWidth, baseUrl: info.url, metrics, svgs, svgImages });
+    warnings.push(...built.warnings);
+
+    // Platform fonts.
+    progress('Resolving fonts');
+    await send('DOM.getDocument', { depth: 0 });
+    const faces = await evalPage<FontFaceSrc[]>(send, fontFaceSources).catch(() => [] as FontFaceSrc[]);
+    const fonts: FontUse[] = [];
+    const platformByKey = new Map<string, string>();
+    const uses = [...built.fontUses.entries()];
+    let nodeIds: number[] = [];
+    try {
+      const r = await send('DOM.pushNodesByBackendIdsToFrontend', { backendNodeIds: uses.map(([, u]) => u.backendId) });
+      nodeIds = r.nodeIds;
+    } catch {
+      nodeIds = [];
+    }
+    for (let k = 0; k < uses.length; k++) {
+      const [key, u] = uses[k];
+      const cssFirst = firstFamily(u.cssFamily);
+      const use: FontUse = { family: cssFirst, weight: u.weight, style: u.style, cssFamily: u.cssFamily, uses: u.uses };
+      const nodeId = nodeIds[k];
+      if (nodeId) {
+        try {
+          const r = await send('CSS.getPlatformFontsForNode', { nodeId });
+          const pf: { familyName: string; postScriptName?: string; isCustomFont: boolean; glyphCount: number }[] = r.fonts || [];
+          pf.sort((a, b) => b.glyphCount - a.glyphCount);
+          if (pf[0]) {
+            use.platformName = pf[0].familyName;
+            if (pf[0].postScriptName) use.postScriptName = pf[0].postScriptName;
+            use.isCustomFont = pf[0].isCustomFont;
+            use.family = pf[0].familyName;
+            platformByKey.set(key, pf[0].familyName);
+          }
+          const others = [...new Set(pf.slice(1).map((f) => f.familyName))].filter((f) => f !== pf[0].familyName);
+          if (others.length) {
+            warnings.push({
+              code: 'font-fallback',
+              message: `Text in "${cssFirst}" also renders with fallback font(s): ${others.join(', ')}`,
+              selector: cssFirst,
+              severity: 'info',
+            });
+          }
+        } catch {
+          /* leave as CSS family */
+        }
+      }
+      if (use.isCustomFont !== false) {
+        const face = faces.filter((f) => f.family.toLowerCase() === cssFirst.toLowerCase() && f.src);
+        const best = face.find((f) => parseFloat(f.weight) === u.weight || f.weight.split(/\s+/).length === 2) || face[0];
+        if (best) use.sourceUrl = best.src;
+      }
+      if (use.platformName && use.platformName.toLowerCase() !== cssFirst.toLowerCase() && !use.isCustomFont) {
+        warnings.push({ code: 'font-substituted-by-browser', message: `"${cssFirst}" is not available; the browser rendered "${use.platformName}"`, selector: cssFirst, severity: 'info' });
+      }
+      fonts.push(use);
+    }
+    for (const { key, run } of built.runs) {
+      const p = platformByKey.get(key);
+      if (p) run.font.family = p;
+    }
+    // Merge font uses that resolved to the same platform face.
+    const merged = new Map<string, FontUse>();
+    for (const f of fonts) {
+      const k = `${f.family}|${f.weight}|${f.style}`;
+      const prev = merged.get(k);
+      if (prev) prev.uses += f.uses;
+      else merged.set(k, f);
+    }
+
+    // Screenshot.
+    progress('Taking screenshot');
+    const root = built.root;
+    const clip = { x: root.box.x, y: root.box.y, width: root.box.width, height: root.box.height, scale: 1 };
+    let pngBase64 = '';
+    let scale = info.dpr;
+    try {
+      if (clip.width <= 0 || clip.height <= 0) throw new Error('empty area');
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip });
+      pngBase64 = shot.data;
+      scale = pngSize(pngBase64).width / clip.width;
+    } catch (e) {
+      warnings.push({ code: 'screenshot-failed', message: `Reference screenshot failed: ${(e as Error).message}`, selector: root.source.selector, severity: 'error' });
+    }
+
+    const stats = { nodes: 0, frames: 0, texts: 0, images: 0, svgs: 0, durationMs: 0 };
+    walk(root, (n) => {
+      stats.nodes++;
+      if (n.type === 'frame') stats.frames++;
+      else if (n.type === 'text') stats.texts++;
+      else if (n.type === 'image') stats.images++;
+      else stats.svgs++;
+    });
+    stats.durationMs = Date.now() - t0;
+
+    return {
+      version: IR_VERSION,
+      url: info.url,
+      title: info.title,
+      capturedAt: new Date().toISOString(),
+      mode: opts.mode,
+      viewport: { width: info.innerWidth, height: info.innerHeight, dpr: info.dpr },
+      root,
+      fonts: [...merged.values()],
+      screenshot: { pngBase64, x: clip.x, y: clip.y, width: clip.width, height: clip.height, scale },
+      warnings,
+      stats,
+    };
+  } finally {
+    await evalPage(send, restorePage, ROOT_ATTR).catch(() => undefined);
+  }
+}

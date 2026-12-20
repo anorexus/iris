@@ -1,0 +1,278 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`boxes > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame wrap
+      frame Solid box
+      frame bordered
+      frame box
+      frame box
+      frame box
+      frame box
+      frame box
+        frame div
+      frame box
+        frame span
+      frame box
+      image Red photo"
+`;
+
+exports[`broken-input > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame div
+      text "filter" lines=1 runs=1
+    frame div
+    frame div
+    frame bi
+    frame dot
+    frame dbl
+    frame div
+      text "skew" lines=1 runs=1
+    frame anim
+    frame p
+      text "Inside display:contents" lines=1 runs=1
+    frame div
+      text "but this is visible" lines=1 runs=1
+    frame p
+      text "Unclosed bold and italic" lines=1 runs=3
+    frame b
+      frame i
+        frame bgclip
+          text "Gradient text" lines=1 runs=1
+        frame p
+          text "مرحبا بالعالم" lines=1 runs=1
+        image iframe
+        image canvas
+        image video
+        image Missing image
+        frame input
+          text "Typed value" lines=1 runs=1
+        frame textarea
+          text "Some text" lines=1 runs=1
+        frame select
+        frame button
+          text "Click me" lines=1 runs=1
+        text "Shadow DOM text" lines=1 runs=1
+        frame div"
+`;
+
+exports[`card > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame card
+      frame card__media
+        image photo.png
+      frame card__body
+        frame card__title
+          text "Card title" lines=1 runs=1
+        frame card__text
+          text "Supporting text for the card, two lines " lines=2 runs=1
+        frame btn
+          text "Action" lines=1 runs=1
+        frame tag
+          text "New" lines=1 runs=1
+    frame glass
+    frame ring
+    frame cone"
+`;
+
+exports[`flex > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame nav
+      frame brand
+        text "Brand" lines=1 runs=1
+      frame ul
+        frame li
+          text "Home" lines=1 runs=1
+        frame li
+          text "About" lines=1 runs=1
+        frame li
+          text "Contact" lines=1 runs=1
+    frame row
+      frame div
+        text "One" lines=1 runs=1
+      frame div
+        text "Two" lines=1 runs=1
+      frame div
+        text "Three" lines=1 runs=1
+      frame div
+        text "Four" lines=1 runs=1
+      frame div
+        text "Five" lines=1 runs=1
+    frame col
+      frame div
+        text "A" lines=1 runs=1
+      frame div
+        text "B" lines=1 runs=1
+      frame div
+        text "C" lines=1 runs=1
+    frame div
+      frame div
+      frame div
+      frame div
+      frame div
+      frame div"
+`;
+
+exports[`fonts-webfont > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame h2
+      text "Inter, loaded from woff2" lines=1 runs=1
+    frame p
+      text "Regular weight body copy in a web font. " lines=1 runs=2
+    frame fallback
+      text "This one falls back to Verdana." lines=1 runs=1
+    frame p
+      text "Emoji fallback 🎉 and accents: café, naï" lines=1 runs=1"
+`;
+
+exports[`landing > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame header
+      frame logo
+        svg svg
+        text "Iris" lines=1 runs=1
+      frame nav
+        text "Docs · Pricing · Blog" lines=1 runs=1
+    frame hero
+      frame h1
+        text "Pixel-perfect pages in Figma" lines=2 runs=1
+      frame p
+        text "Capture any page and import it as editab" lines=2 runs=1
+      frame cta
+        frame primary
+          text "Get started" lines=1 runs=1
+        frame secondary
+          text "Learn more" lines=1 runs=1
+    frame features
+      frame feature
+        frame dot
+          svg svg
+        frame h3
+          text "Exact" lines=1 runs=1
+        frame p
+          text "Line boxes and baselines come straight f" lines=2 runs=1
+      frame feature
+        frame dot
+        frame h3
+          text "Editable" lines=1 runs=1
+        frame p
+          text "Text stays text, with every style run pr" lines=2 runs=1
+      frame feature
+        frame dot
+        frame h3
+          text "Local" lines=1 runs=1
+        frame p
+          text "No backend, no account, no analytics." lines=2 runs=1
+    frame footer
+      frame span
+        text "© 2026 Iris" lines=1 runs=1
+      frame span
+        text "Made locally" lines=1 runs=1"
+`;
+
+exports[`pseudo-elements > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame p
+      frame badge
+        frame ::before
+        text "Badge →" lines=1 runs=2
+    frame quote
+      text "“Quoted text with a decorative mark." lines=1 runs=2
+    frame ul
+      frame li
+        frame ::marker
+          text "•" lines=1 runs=1
+        text "First bullet" lines=1 runs=1
+      frame li
+        frame ::marker
+          text "•" lines=1 runs=1
+        text "Second bullet" lines=1 runs=1
+    text "Required field*" lines=1 runs=2"
+`;
+
+exports[`svg-icons > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame icons
+      svg Check
+      svg Star
+      svg badge
+      svg Logo file
+      frame span
+        text "Label next to icons" lines=1 runs=1"
+`;
+
+exports[`table-email > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame table
+      frame tbody
+        frame tr
+          frame td
+            frame table
+              frame tbody
+                frame tr
+                  frame td
+                frame tr
+                  frame td
+                    frame table
+                      frame tbody
+                        frame tr
+                          frame td
+                            image Avatar
+                          frame td
+                            text "Weekly newsletter" lines=1 runs=1
+                frame tr
+                  frame td
+                    text "Hello there,\\n\\nThis is a classic table-ba" lines=3 runs=3
+                frame tr
+                  frame td
+                    frame table
+                      frame tbody
+                        frame tr
+                          frame td
+                            text "Read more" lines=1 runs=1
+                frame tr
+                  frame td
+                    frame table
+                      frame tbody
+                        frame tr
+                          frame td
+                            text "Left column" lines=1 runs=1
+                          frame td
+                            text "Right column" lines=1 runs=1"
+`;
+
+exports[`typography > matches the structural snapshot 1`] = `
+"frame html
+  frame body
+    frame h1
+      text "The quick brown fox" lines=1 runs=1
+    frame upper
+      text "OVERLINE LABEL" lines=1 runs=1
+    frame p
+      text "This paragraph has bold, italic, a link," lines=2 runs=11
+    frame center
+      text "Centered text that also wraps across a c" lines=1 runs=1
+    frame right
+      text "Right aligned." lines=1 runs=1
+    frame justify
+      text "Justified text should stretch every line" lines=2 runs=1
+    frame pre
+      text "  preformatted\\n    text   keeps   spaces" lines=2 runs=1
+    frame p
+      text "Shadowed heading" lines=1 runs=1
+    frame mixed
+      text "Small and big on one line." lines=1 runs=3
+    frame normal-lh
+      text "Line height normal, Arial." lines=1 runs=1
+    frame p
+      text "Explicit\\nline\\nbreaks." lines=3 runs=1"
+`;

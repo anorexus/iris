@@ -1,0 +1,21 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>boxes</title><style>
+body{margin:0;background:#f4f4f6;font-family:Arial,sans-serif}
+.wrap{padding:20.5px}
+.box{width:120.25px;height:80px;margin:10px;display:inline-block;vertical-align:top}
+.solid{background:#3b82f6}
+.bordered{border:3px solid #111;background:#fff}
+.sides{border-top:1px solid red;border-right:4px solid green;border-bottom:2px dashed blue;border-left:6px solid orange}
+.rounded{background:#10b981;border-radius:12px 4px 20px 0}
+.pill{background:#f59e0b;border-radius:999px}
+.translucent{background:rgba(0,0,0,.35);opacity:.6}
+.clip{overflow:hidden;background:#ddd;border-radius:16px}
+.clip > div{width:200px;height:40px;background:#ef4444;margin-left:-20px}
+.abs{position:relative;background:#e5e7eb}
+.abs span{position:absolute;right:4px;bottom:4px;width:20px;height:20px;background:#111}
+.ellipse{background:#8b5cf6;border-radius:50%}
+</style></head><body><div class="wrap">
+<div class="box solid" data-figma-name="Solid box"></div><div class="box bordered" id="bordered"></div><div class="box sides"></div>
+<div class="box rounded"></div><div class="box pill"></div><div class="box translucent"></div>
+<div class="box clip"><div></div></div><div class="box abs"><span></span></div><div class="box ellipse"></div>
+<img class="box" src="assets/photo.png" alt="Red photo" style="border-radius:8px;object-fit:cover">
+</div></body></html>

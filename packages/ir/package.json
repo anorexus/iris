@@ -1,0 +1,15 @@
+{
+  "name": "@iris/ir",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts",
+    "./naming": "./src/naming.ts",
+    "./schema": "./schema/capture.schema.json"
+  },
+  "scripts": {
+    "schema": "ts-json-schema-generator --path src/types.ts --type Capture --tsconfig ../../tsconfig.json --no-type-check -o schema/capture.schema.json"
+  }
+}

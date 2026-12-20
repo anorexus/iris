@@ -111,7 +111,7 @@ describe('typography', () => {
   const textOf = (root: MockNode, s: string) => figmaNodes(root).find((n) => n instanceof MockText && n.characters.includes(s)) as MockText;
 
   it('applies every style run with the matched Figma font', async () => {
-    const { root } = await importInto('typography');
+    const { c, root } = await importInto('typography');
     const p = textOf(root, 'This paragraph has');
     const i = (s: string) => p.characters.indexOf(s);
     expect(p.at('fontName', i('This'))).toEqual({ family: 'Georgia', style: 'Regular' });
@@ -125,7 +125,10 @@ describe('typography', () => {
     expect(p.at('lineHeight', 0)).toEqual({ unit: 'PIXELS', value: 25.6 });
     const h1 = textOf(root, 'The quick');
     expect(h1.at('letterSpacing', 0)).toEqual({ unit: 'PIXELS', value: -0.5 });
-    expect(h1.at('fontName', 0)).toEqual({ family: 'Helvetica', style: 'Bold' });
+    // "Helvetica, Arial": Chrome renders Helvetica on macOS, Arial where Helvetica is not installed.
+    const h1ir = irNodes(c.root).find((n): n is IRText => n.type === 'text' && n.characters.includes('The quick'))!;
+    expect(['Helvetica', 'Arial']).toContain(h1ir.runs[0].font.family);
+    expect(h1.at('fontName', 0)).toEqual({ family: h1ir.runs[0].font.family, style: 'Bold' });
     expect(textOf(root, 'OVERLINE').at('fontName', 0)).toEqual({ family: 'Arial', style: 'Bold' }); // 600 -> Bold
     expect(textOf(root, 'preformatted').characters).toBe('  preformatted\n    text   keeps   spaces');
     expect(textOf(root, 'preformatted').at('fontName', 0)).toEqual({ family: 'Menlo', style: 'Regular' });

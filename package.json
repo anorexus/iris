@@ -2,14 +2,17 @@
   "name": "iris",
   "private": true,
   "version": "0.1.0",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "schema": "npm -w @iris/ir run schema",
-    "build": "npm run schema && npm -w @iris/extension run build",
+    "build": "npm run schema && npm -w @iris/extension run build && npm -w @iris/plugin run build",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/plugin/tsconfig.json"
   },
   "devDependencies": {
+    "@figma/plugin-typings": "^1.143.0",
     "@fontsource/inter": "^5.0.0",
     "@types/chrome": "^0.0.300",
     "@types/node": "^22.0.0",

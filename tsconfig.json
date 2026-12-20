@@ -1,9 +1,29 @@
 {
   "compilerOptions": {
-    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
-    "strict": true, "noUncheckedIndexedAccess": false, "skipLibCheck": true,
-    "lib": ["ES2022", "DOM"], "types": ["chrome", "node"], "resolveJsonModule": true,
-    "noEmit": true, "esModuleInterop": true
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "skipLibCheck": true,
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "types": [
+      "chrome",
+      "node"
+    ],
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "esModuleInterop": true
   },
-  "include": ["packages/*/src", "tests", "scripts"]
+  "include": [
+    "packages/*/src",
+    "tests",
+    "scripts"
+  ],
+  "exclude": [
+    "packages/plugin/src/main.ts"
+  ]
 }

@@ -1,0 +1,281 @@
+/// <reference types="@figma/plugin-typings/plugin-api" />
+/**
+ * IR -> Figma nodes (Phase 2: frames, borders, radius, text with runs, image placeholders).
+ * The Figma API is injected so the builder can run against a mock in tests.
+ */
+import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
+import { fontKey, type FigmaFont } from './fonts';
+
+export type BuilderApi = Pick<PluginAPI, 'createFrame' | 'createText' | 'loadFontAsync'>;
+
+export type BuildOptions = {
+  /** fontKey -> Figma font (from the font report). */
+  fonts: Map<string, FigmaFont>;
+  /** Canvas position of the root frame. */
+  origin?: { x: number; y: number };
+  onProgress?: (done: number, total: number) => void;
+  /** Yield to the host every N nodes (keeps Figma responsive). */
+  yieldEvery?: number;
+  yieldFn?: () => Promise<void>;
+};
+
+export type BuildResult = {
+  root: FrameNode;
+  created: number;
+  failed: number;
+  warnings: Warning[];
+  durationMs: number;
+};
+
+export const PLACEHOLDER_GRAY: RGB = { r: 0xd9 / 255, g: 0xd9 / 255, b: 0xd9 / 255 };
+export const FALLBACK_FONT: FigmaFont = { family: 'Inter', style: 'Regular' };
+export const PLUGIN_DATA_KEY = 'iris';
+
+const solid = (c: RGBA): SolidPaint => ({ type: 'SOLID', color: { r: c.r, g: c.g, b: c.b }, opacity: c.a });
+const minSize = (v: number) => (v >= 0.01 ? v : 0.01);
+
+function countNodes(n: IRNode): number {
+  return 1 + (n.type === 'frame' ? n.children.reduce((s, c) => s + countNodes(c), 0) : 0);
+}
+
+export async function buildCapture(api: BuilderApi, capture: Capture, opts: BuildOptions): Promise<BuildResult> {
+  const t0 = Date.now();
+  const warnings: Warning[] = [];
+  const seen = new Set<string>();
+  const total = countNodes(capture.root);
+  const yieldEvery = opts.yieldEvery ?? 50;
+  const yieldFn = opts.yieldFn ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
+  let done = 0;
+  let created = 0;
+  let failed = 0;
+
+  const warn = (code: string, message: string, node: IRNode, severity: Warning['severity'] = 'warning') => {
+    const k = `${code}|${node.source.selector}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    warnings.push({ code, message, selector: node.source.selector, severity });
+  };
+
+  // Load every font once, before any text is set. Fonts that fail to load fall back to Inter.
+  const fonts = new Map(opts.fonts);
+  const loaded = new Set<string>();
+  const fk = (f: FigmaFont) => `${f.family}|${f.style}`;
+  const toLoad = new Map<string, FigmaFont>([[fk(FALLBACK_FONT), FALLBACK_FONT]]);
+  for (const f of fonts.values()) toLoad.set(fk(f), f);
+  await Promise.all(
+    [...toLoad.values()].map(async (f) => {
+      try {
+        await api.loadFontAsync(f);
+        loaded.add(fk(f));
+      } catch {
+        warnings.push({ code: 'font-load-failed', message: `Could not load ${f.family} ${f.style}; using Inter Regular`, selector: f.family, severity: 'warning' });
+      }
+    }),
+  );
+  const figmaFont = (ref: IRText['runs'][number]['font']): FigmaFont => {
+    const f = fonts.get(fontKey(ref));
+    return f && loaded.has(fk(f)) ? f : FALLBACK_FONT;
+  };
+
+  async function tick() {
+    done++;
+    if (done % yieldEvery === 0) {
+      opts.onProgress?.(done, total);
+      await yieldFn();
+    }
+  }
+
+  function tag(node: SceneNode, ir: IRNode) {
+    node.setPluginData(PLUGIN_DATA_KEY, JSON.stringify({ id: ir.id, selector: ir.source.selector, tag: ir.source.tag }));
+  }
+
+  // ------------------------------------------------------------------ paints
+
+  function fillsOf(ir: IRFrame): Paint[] {
+    const out: Paint[] = [];
+    for (const p of ir.fills as IRPaint[]) {
+      if (p.type === 'solid') out.push(solid(p.color));
+      else warn('gradient-pending', `${p.type} gradient fills are built in Phase 3; skipped`, ir, 'info');
+    }
+    return out;
+  }
+
+  function applyBorders(f: FrameNode, ir: IRFrame) {
+    const sides: [keyof IRFrame['borders'], Side][] = (['top', 'right', 'bottom', 'left'] as const).map((s) => [s, ir.borders[s]]);
+    const visible = sides.filter(([, s]) => s.width > 0 && s.style !== 'none' && s.style !== 'hidden' && s.color.a > 0);
+    if (visible.length === 0) {
+      f.strokes = [];
+      return;
+    }
+    // Figma has one stroke paint per node: use the colour covering the most border length.
+    const lengthOf = (side: string) => (side === 'top' || side === 'bottom' ? ir.box.width : ir.box.height);
+    const byColor = new Map<string, { c: RGBA; len: number }>();
+    for (const [name, s] of visible) {
+      const k = `${s.color.r},${s.color.g},${s.color.b},${s.color.a}`;
+      const e = byColor.get(k) || { c: s.color, len: 0 };
+      e.len += lengthOf(name) * s.width;
+      byColor.set(k, e);
+    }
+    const main = [...byColor.values()].sort((a, b) => b.len - a.len)[0];
+    if (byColor.size > 1) warn('border-colors', 'Sides have different colours; Figma supports one stroke colour per layer', ir);
+    f.strokes = [solid(main.c)];
+    f.strokeAlign = 'INSIDE';
+    const w = (s: Side) => (s.width > 0 && s.style !== 'none' && s.style !== 'hidden' && s.color.a > 0 ? s.width : 0);
+    f.strokeTopWeight = w(ir.borders.top);
+    f.strokeRightWeight = w(ir.borders.right);
+    f.strokeBottomWeight = w(ir.borders.bottom);
+    f.strokeLeftWeight = w(ir.borders.left);
+    const style = visible[0][1].style;
+    const width = Math.max(...visible.map(([, s]) => s.width));
+    if (style === 'dashed') f.dashPattern = [width * 3, width * 3];
+    else if (style === 'dotted') f.dashPattern = [width, width];
+  }
+
+  function applyRadius(f: FrameNode, r: [number, number, number, number]) {
+    f.topLeftRadius = r[0];
+    f.topRightRadius = r[1];
+    f.bottomRightRadius = r[2];
+    f.bottomLeftRadius = r[3];
+  }
+
+  function place(node: SceneNode & { resize(w: number, h: number): void }, ir: IRNode, parentAbs: { x: number; y: number }) {
+    node.resize(minSize(ir.box.width), minSize(ir.box.height));
+    node.x = ir.box.x - parentAbs.x;
+    node.y = ir.box.y - parentAbs.y;
+  }
+
+  // ------------------------------------------------------------------ nodes
+
+  function makePlaceholder(ir: IRImage | IRSvg, parent: FrameNode | null, parentAbs: { x: number; y: number }, why?: string): FrameNode {
+    const f = api.createFrame();
+    parent?.appendChild(f);
+    f.name = ir.name;
+    place(f, ir, parentAbs);
+    f.fills = [{ type: 'SOLID', color: PLACEHOLDER_GRAY }];
+    f.strokes = [];
+    f.clipsContent = false;
+    f.opacity = ir.opacity;
+    if (ir.type === 'image') {
+      applyRadius(f, ir.radius);
+      f.setPluginData('src', ir.src);
+      f.setPluginData('objectFit', ir.objectFit);
+      if (ir.alt) f.setPluginData('alt', ir.alt);
+    } else {
+      f.setPluginData('svg', ir.markup);
+    }
+    if (why) f.setPluginData('placeholderReason', why);
+    tag(f, ir);
+    return f;
+  }
+
+  function makeFrame(ir: IRFrame, parent: FrameNode | null, parentAbs: { x: number; y: number }): FrameNode {
+    const f = api.createFrame();
+    parent?.appendChild(f);
+    f.name = ir.name;
+    place(f, ir, parentAbs);
+    f.fills = fillsOf(ir);
+    applyBorders(f, ir);
+    applyRadius(f, ir.radius);
+    f.clipsContent = ir.clip;
+    f.opacity = ir.opacity;
+    if (ir.shadows.length) warn('shadow-pending', 'Shadows are built in Phase 3; skipped', ir, 'info');
+    if (ir.backdropBlur !== undefined) warn('blur-pending', 'Backdrop blur is built in Phase 3; skipped', ir, 'info');
+    if (ir.blendMode) warn('blend-pending', 'Blend modes are built in Phase 3; skipped', ir, 'info');
+    if (ir.transform) warn('transform-pending', 'Transforms are built in Phase 3; shown untransformed', ir, 'info');
+    tag(f, ir);
+    return f;
+  }
+
+  function lineHeightAt(ir: IRText, start: number, end: number): number {
+    let lh = 0;
+    for (const r of ir.runs) if (r.start < end && r.end > start) lh = Math.max(lh, r.lineHeight);
+    return lh || ir.runs[0].lineHeight;
+  }
+
+  function makeText(ir: IRText, parent: FrameNode | null, parentAbs: { x: number; y: number }): TextNode {
+    const t = api.createText();
+    parent?.appendChild(t);
+    t.fontName = figmaFont(ir.runs[0].font);
+    t.characters = ir.characters;
+    for (const r of ir.runs) {
+      if (r.end <= r.start) continue;
+      t.setRangeFontName(r.start, r.end, figmaFont(r.font));
+      t.setRangeFontSize(r.start, r.end, r.fontSize);
+      t.setRangeLineHeight(r.start, r.end, { unit: 'PIXELS', value: r.lineHeight });
+      t.setRangeLetterSpacing(r.start, r.end, { unit: 'PIXELS', value: r.letterSpacing });
+      t.setRangeFills(r.start, r.end, [solid(r.color)]);
+      t.setRangeTextDecoration(r.start, r.end, r.decoration);
+      if (r.href) t.setRangeHyperlink(r.start, r.end, { type: 'URL', value: r.href });
+    }
+    t.textAlignHorizontal = ir.align;
+    t.textAlignVertical = 'TOP';
+    t.name = ir.name;
+    t.opacity = ir.opacity;
+    if (ir.textShadows.length) warn('text-shadow-pending', 'Text shadows are built in Phase 3; skipped', ir, 'info');
+
+    // Width: browser line boxes. A single line grows freely (never wraps); several lines use the
+    // captured width so Figma wraps at the same width. Phase 3 corrects any line that still differs.
+    const first = ir.lines[0];
+    const singleLine = ir.lines.length === 1 && !ir.characters.includes('\n');
+    if (singleLine && ir.align !== 'JUSTIFIED') {
+      t.textAutoResize = 'WIDTH_AND_HEIGHT';
+      const w = t.width;
+      const left = ir.align === 'CENTER' ? ir.box.x + (ir.box.width - w) / 2 : ir.align === 'RIGHT' ? ir.box.x + ir.box.width - w : ir.box.x;
+      t.x = left - parentAbs.x;
+    } else {
+      t.resize(minSize(ir.box.width), minSize(ir.box.height));
+      t.textAutoResize = 'HEIGHT';
+      t.x = ir.box.x - parentAbs.x;
+    }
+    // Vertical: Figma centres glyphs in each line's line-height, like CSS half-leading, so the node
+    // top is the first line box top: content top minus half the leading.
+    const lh = lineHeightAt(ir, first.start, first.end);
+    t.y = first.y - (lh - first.height) / 2 - parentAbs.y;
+    tag(t, ir);
+    return t;
+  }
+
+  async function build(ir: IRNode, parent: FrameNode | null, parentAbs: { x: number; y: number }): Promise<SceneNode | null> {
+    let node: SceneNode | null = null;
+    try {
+      // Each node is appended to its parent right after creation, so x/y are parent-relative.
+      if (ir.type === 'frame') node = makeFrame(ir, parent, parentAbs);
+      else if (ir.type === 'text') node = makeText(ir, parent, parentAbs);
+      else if (ir.type === 'image') node = makePlaceholder(ir, parent, parentAbs);
+      else {
+        node = makePlaceholder(ir, parent, parentAbs, 'svg-pending');
+        warn('svg-pending', 'SVG import is built in Phase 3; placeholder used (markup kept in plugin data)', ir, 'info');
+      }
+      created++;
+    } catch (e) {
+      failed++;
+      warnings.push({
+        code: 'build-failed',
+        message: `Could not build ${ir.type} "${ir.name}": ${(e as Error)?.message || e}`,
+        selector: ir.source.selector,
+        severity: 'error',
+      });
+      node?.remove();
+      node = null;
+    }
+    await tick();
+    if (node && ir.type === 'frame') {
+      for (const c of ir.children) await build(c, node as FrameNode, { x: ir.box.x, y: ir.box.y });
+    } else if (!node && ir.type === 'frame') {
+      // Children of a failed frame are skipped, but still count towards progress.
+      done += countNodes(ir) - 1;
+    }
+    return node;
+  }
+
+  const origin = opts.origin ?? { x: 0, y: 0 };
+  const rootIr = capture.root;
+  if (rootIr.type !== 'frame') throw new Error('Capture root must be a frame');
+  // Root sits at `origin` on the canvas; children are relative to the root's page box.
+  const root = (await build(rootIr, null, { x: rootIr.box.x - origin.x, y: rootIr.box.y - origin.y })) as FrameNode | null;
+  if (!root) throw new Error('Could not create the root frame');
+  root.name = `${capture.title || rootIr.name} · ${capture.viewport.width}px`;
+  root.setPluginData('capture', JSON.stringify({ url: capture.url, capturedAt: capture.capturedAt, mode: capture.mode, viewport: capture.viewport }));
+  opts.onProgress?.(total, total);
+  return { root, created, failed, warnings, durationMs: Date.now() - t0 };
+}

@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>/*CSS*/</style></head>
+<body>
+<main>
+  <section id="pick">
+    <label class="drop" id="drop">
+      <strong>Choose an Iris capture (.json)</strong><br><span class="muted">or drop it here</span>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </label>
+    <p id="pickError" class="error" hidden></p>
+  </section>
+
+  <section id="review" hidden>
+    <h2>Capture</h2>
+    <div class="summary" id="summary"></div>
+    <h2 style="margin-top:12px">Fonts</h2>
+    <p class="muted" id="fontStatus">Checking fonts…</p>
+    <table id="fonts" hidden><thead><tr><th>Browser</th><th>Figma</th><th>Status</th></tr></thead><tbody></tbody></table>
+    <div class="row" style="margin-top:12px">
+      <button id="back">Choose another file</button><span class="spacer"></span>
+      <button id="cancel">Cancel</button>
+      <button id="import" class="primary" disabled>Import</button>
+    </div>
+  </section>
+
+  <section id="progress" hidden>
+    <h2>Importing</h2>
+    <div class="bar"><div id="barFill"></div></div>
+    <p class="muted" id="progressText"></p>
+  </section>
+
+  <section id="result" hidden>
+    <h2>Done</h2>
+    <p id="resultText"></p>
+    <h2>Warnings</h2>
+    <div class="warns"><table id="warns"><tbody></tbody></table></div>
+    <div class="row" style="margin-top:12px"><span class="spacer"></span><button id="another">Import another</button><button id="close" class="primary">Close</button></div>
+  </section>
+</main>
+<script>/*JS*/</script>
+</body></html>

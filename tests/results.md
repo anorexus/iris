@@ -22,3 +22,15 @@ Capture at 1024×768, dpr 1, Chrome 159:
 | broken-input | valid | 37 | 22 | 11 | 11 | 4 | 0 | 0/16/3 | 75 |
 
 Figma accuracy scores: not applicable until Phase 3 (verification diff).
+
+## Phase 2: Plugin, boxes and text (2026-12-21)
+
+Automated: 98 tests pass (`npm test`). Phase 2 adds 35 of them:
+- **Builder:** every fixture is captured in Chrome and built into a mocked Figma API. Each IR node becomes exactly one layer, in the same tree and order, with 0 failures. Every frame and placeholder lands on its captured page box to 1e-9px.
+- **Feature checks:** per-side stroke weights, corner radii, clipping, opacity, the gray placeholder with its `src` kept, every text run (font, size, line height, letter spacing, colour, decoration, link), alignment and text box sizing.
+- **Robustness:** a failing node is skipped with an error warning, and a font that fails to load falls back to Inter. Features left for Phase 3 are reported as `*-pending` warnings.
+- **Font matching:** Figma style names are parsed, the CSS weight fallback order is followed, and fonts are reported as exact, substitute or missing.
+
+Visual check in Figma (`boxes`, `typography`): pending, manual.
+
+Figma accuracy scores: not applicable until Phase 3.

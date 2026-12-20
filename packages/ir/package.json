@@ -7,9 +7,10 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./naming": "./src/naming.ts",
-    "./schema": "./schema/capture.schema.json"
+    "./schema": "./schema/capture.schema.json",
+    "./standalone": "./generated/validate.js"
   },
   "scripts": {
-    "schema": "ts-json-schema-generator --path src/types.ts --type Capture --tsconfig ../../tsconfig.json --no-type-check -o schema/capture.schema.json"
+    "schema": "ts-json-schema-generator --path src/types.ts --type Capture --tsconfig ../../tsconfig.json --no-type-check -o schema/capture.schema.json && node gen-validator.mjs"
   }
 }

@@ -2,7 +2,7 @@
 import type { Capture, IRNode } from '@iris/ir/types';
 import { loadLast } from './store';
 // Generated at build time (Ajv standalone): MV3 pages cannot use eval-based validators.
-import validate from './generated/validate.js';
+import validate from '@iris/ir/standalone';
 
 type El = HTMLElement;
 function h(tag: string, attrs: Record<string, string> = {}, ...kids: (El | string | null | undefined)[]): El {
@@ -49,7 +49,7 @@ function render(c: Capture) {
   app.className = '';
   app.textContent = '';
   const valid = validate(c) as boolean;
-  const errors = ((validate as unknown as { errors?: { instancePath: string; message?: string }[] }).errors || []).slice(0, 10);
+  const errors = (validate.errors || []).slice(0, 10);
   const counts = { error: 0, warning: 0, info: 0 };
   c.warnings.forEach((w) => counts[w.severity]++);
 

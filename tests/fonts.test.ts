@@ -29,4 +29,10 @@ describe('font matching', () => {
     expect(m).toMatchObject({ font: { family: 'Verdana', style: 'Bold' }, status: 'missing' });
     expect(matchFont({ family: 'Nope', weight: 400, style: 'normal' }, idx)).toMatchObject({ font: { family: 'Inter', style: 'Regular' }, status: 'missing' });
   });
+  it('maps generic families to a concrete font of the same kind', () => {
+    // Chrome reports a textarea's default font as the generic "monospace".
+    expect(matchFont({ family: 'monospace', weight: 400, style: 'normal' }, idx, { cssFamily: 'monospace' }).font).toEqual({ family: 'Menlo', style: 'Regular' });
+    expect(matchFont({ family: 'Nope', weight: 700, style: 'normal' }, idx, { cssFamily: 'Nope, serif' }).font).toEqual({ family: 'Times', style: 'Bold' });
+    expect(matchFont({ family: 'Nope', weight: 400, style: 'normal' }, idx, { cssFamily: 'Nope, ui-monospace' }).font.family).toBe('Menlo');
+  });
 });

@@ -108,6 +108,7 @@ export class MockText extends MockNode {
   }
   private range(prop: string, start: number, end: number, value: any) {
     if (!(start >= 0 && end <= this._chars.length && start < end)) throw new Error(`${prop}: bad range ${start}-${end} of ${this._chars.length}`);
+    if (this.api.failRange === prop) throw new Error(`${prop}: forced failure`);
     if (prop === 'fontName' && !this.api.isLoaded(value)) throw new Error(`unloaded font ${value.family} ${value.style}`);
     this.ranges.push({ prop, start, end, value });
     if (prop === 'fontSize') this.relayout();
@@ -118,7 +119,11 @@ export class MockText extends MockNode {
   setRangeLetterSpacing(s: number, e: number, v: any) { this.range('letterSpacing', s, e, v); }
   setRangeFills(s: number, e: number, v: any) { this.range('fills', s, e, v); }
   setRangeTextDecoration(s: number, e: number, v: any) { this.range('textDecoration', s, e, v); }
-  setRangeHyperlink(s: number, e: number, v: any) { this.range('hyperlink', s, e, v); }
+  setRangeHyperlink(s: number, e: number, v: any) {
+    // Real Figma rejects non-web URLs such as file:///page.html#.
+    if (v && !/^(https?:|mailto:)/i.test(v.value)) throw new Error('in setRangeHyperlink: Unsupported or invalid hyperlink url');
+    this.range('hyperlink', s, e, v);
+  }
   /** Value of a range property at character i (last write wins). */
   at(prop: string, i: number): any {
     return [...this.ranges].reverse().find((c) => c.prop === prop && c.start <= i && c.end > i)?.value;
@@ -131,6 +136,8 @@ export class MockFigma {
   failLoad = new Set<string>();
   /** Throw from createText/createFrame on the Nth call (1-based), to test isolation. */
   failOn?: { kind: 'text' | 'frame'; nth: number };
+  /** Throw from this setRange* property on every text node, to test cleanup after a partial build. */
+  failRange?: string;
   private counts = { text: 0, frame: 0 };
   constructor(public fonts: { family: string; style: string }[]) {}
   isLoaded(f: { family: string; style: string }) {

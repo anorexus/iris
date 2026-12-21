@@ -93,14 +93,32 @@ function chooseStyle(styles: Parsed[], weight: number, italic: boolean): Parsed 
   return at.sort((a, b) => a.style.length - b.style.length)[0];
 }
 
-const GENERIC = new Set(['serif', 'sans-serif', 'monospace', 'cursive', 'fantasy', 'system-ui', 'ui-sans-serif', 'ui-serif', 'ui-monospace', '-apple-system', 'blinkmacsystemfont', 'emoji', 'math']);
+const SANS = ['Inter', 'Arial', 'Helvetica', 'Roboto'];
+const SERIF = ['Times New Roman', 'Times', 'Georgia', 'Noto Serif'];
+const MONO = ['Roboto Mono', 'Menlo', 'Consolas', 'Courier New', 'SF Mono', 'Source Code Pro', 'JetBrains Mono', 'Courier'];
+/** CSS generic families and the Figma families to try for each, in order. */
+const GENERIC: Record<string, string[]> = {
+  serif: SERIF,
+  'sans-serif': SANS,
+  monospace: MONO,
+  cursive: [],
+  fantasy: [],
+  'system-ui': SANS,
+  'ui-sans-serif': SANS,
+  'ui-serif': SERIF,
+  'ui-monospace': MONO,
+  '-apple-system': SANS,
+  blinkmacsystemfont: SANS,
+  emoji: [],
+  math: [],
+};
 
-function cssFamilies(list: string | undefined): string[] {
-  if (!list) return [];
-  return list
-    .split(',')
+/** Family names to try: named families as given, generic ones expanded to concrete families. */
+function candidates(families: string[]): string[] {
+  return families
     .map((f) => f.trim().replace(/^["']|["']$/g, ''))
-    .filter((f) => f && !GENERIC.has(f.toLowerCase()));
+    .filter(Boolean)
+    .flatMap((f) => GENERIC[f.toLowerCase()] ?? [f]);
 }
 
 export function matchFont(
@@ -120,8 +138,10 @@ export function matchFont(
       note: exact ? '' : `${describe} is not installed; using ${fam.family} ${s.style}`,
     };
   }
-  // Try the rest of the CSS stack, then the fallback family.
-  const chain = [...cssFamilies(opts.cssFamily).filter((f) => f.toLowerCase() !== wanted.family.toLowerCase()), opts.fallbackFamily || 'Inter', 'Inter', 'Roboto'];
+  // Try the rendered family if generic (e.g. a textarea's "monospace"), the rest of the CSS stack,
+  // then the fallback family.
+  const stack = [wanted.family, ...(opts.cssFamily ? opts.cssFamily.split(',') : [])];
+  const chain = [...candidates(stack).filter((f) => f.toLowerCase() !== wanted.family.toLowerCase()), opts.fallbackFamily || 'Inter', 'Inter', 'Roboto'];
   for (const name of chain) {
     const f = index.get(name.toLowerCase());
     if (!f) continue;

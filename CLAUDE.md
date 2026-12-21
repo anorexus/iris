@@ -1,6 +1,6 @@
 # Iris: HTML to Figma
 
-Current phase: **Phase 2 (plugin: boxes and text) complete, awaiting visual check and approval.** Next: Phase 3 (precision: auto-correct, diff, shadows, gradients, SVG, blend, transforms).
+Current phase: **Phase 3 (precision) in progress.** Order: gradients and shadows, SVG, transforms and blend modes, auto-correct and diff. Phase 2 approved.
 
 ## Commands
 - `npm install`, then `npx playwright install chromium` (needed only for the extension e2e test)

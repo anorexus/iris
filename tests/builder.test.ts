@@ -175,6 +175,22 @@ describe('robustness', () => {
     expect(res.warnings.filter((w) => w.code === 'build-failed')).toHaveLength(1);
   });
 
+  it('a text that fails partway leaves no half-built layer behind', async () => {
+    const figma = new MockFigma(MAC_FONTS);
+    figma.failRange = 'letterSpacing';
+    const { res, root } = await importInto('typography', figma);
+    expect(res.failed).toBeGreaterThan(0);
+    expect(figmaNodes(root).filter((n) => n instanceof MockText)).toEqual([]);
+  });
+
+  it('links Figma cannot take (file:, #) stay plain text with an info warning', async () => {
+    const { res, root } = await importInto('card');
+    expect(res.failed).toBe(0);
+    expect(res.warnings.some((w) => w.code === 'link-skipped' && w.severity === 'info')).toBe(true);
+    const a = figmaNodes(root).find((n) => n instanceof MockText && n.characters === 'Action') as MockText;
+    expect(a.at('hyperlink', 0)).toBeUndefined();
+  });
+
   it('a failing frame skips its subtree but not its siblings', async () => {
     const figma = new MockFigma(MAC_FONTS);
     figma.failOn = { kind: 'frame', nth: 4 };

@@ -33,6 +33,8 @@ export const PLUGIN_DATA_KEY = 'iris';
 
 const solid = (c: RGBA): SolidPaint => ({ type: 'SOLID', color: { r: c.r, g: c.g, b: c.b }, opacity: c.a });
 const minSize = (v: number) => (v >= 0.01 ? v : 0.01);
+/** Figma hyperlinks accept web URLs only (file:, javascript:, data: are rejected). */
+const LINKABLE = /^(https?:|mailto:)/i;
 
 function countNodes(n: IRNode): number {
   return 1 + (n.type === 'frame' ? n.children.reduce((s, c) => s + countNodes(c), 0) : 0);
@@ -48,6 +50,8 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
   let done = 0;
   let created = 0;
   let failed = 0;
+  /** Node being built; removed if building it throws partway. */
+  let current: SceneNode | null = null;
 
   const warn = (code: string, message: string, node: IRNode, severity: Warning['severity'] = 'warning') => {
     const k = `${code}|${node.source.selector}`;
@@ -148,6 +152,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
 
   function makePlaceholder(ir: IRImage | IRSvg, parent: FrameNode | null, parentAbs: { x: number; y: number }, why?: string): FrameNode {
     const f = api.createFrame();
+    current = f;
     parent?.appendChild(f);
     f.name = ir.name;
     place(f, ir, parentAbs);
@@ -170,6 +175,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
 
   function makeFrame(ir: IRFrame, parent: FrameNode | null, parentAbs: { x: number; y: number }): FrameNode {
     const f = api.createFrame();
+    current = f;
     parent?.appendChild(f);
     f.name = ir.name;
     place(f, ir, parentAbs);
@@ -194,6 +200,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
 
   function makeText(ir: IRText, parent: FrameNode | null, parentAbs: { x: number; y: number }): TextNode {
     const t = api.createText();
+    current = t;
     parent?.appendChild(t);
     t.fontName = figmaFont(ir.runs[0].font);
     t.characters = ir.characters;
@@ -205,7 +212,16 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
       t.setRangeLetterSpacing(r.start, r.end, { unit: 'PIXELS', value: r.letterSpacing });
       t.setRangeFills(r.start, r.end, [solid(r.color)]);
       t.setRangeTextDecoration(r.start, r.end, r.decoration);
-      if (r.href) t.setRangeHyperlink(r.start, r.end, { type: 'URL', value: r.href });
+      if (r.href) {
+        if (!LINKABLE.test(r.href)) warn('link-skipped', `Link "${r.href}" is not a web URL; kept as plain text`, ir, 'info');
+        else {
+          try {
+            t.setRangeHyperlink(r.start, r.end, { type: 'URL', value: r.href });
+          } catch {
+            warn('link-skipped', `Figma rejected link "${r.href}"; kept as plain text`, ir, 'info');
+          }
+        }
+      }
     }
     t.textAlignHorizontal = ir.align;
     t.textAlignVertical = 'TOP';
@@ -237,6 +253,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
 
   async function build(ir: IRNode, parent: FrameNode | null, parentAbs: { x: number; y: number }): Promise<SceneNode | null> {
     let node: SceneNode | null = null;
+    current = null;
     try {
       // Each node is appended to its parent right after creation, so x/y are parent-relative.
       if (ir.type === 'frame') node = makeFrame(ir, parent, parentAbs);
@@ -255,7 +272,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
         selector: ir.source.selector,
         severity: 'error',
       });
-      node?.remove();
+      (node ?? current)?.remove();
       node = null;
     }
     await tick();

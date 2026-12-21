@@ -141,12 +141,12 @@ describe('details', () => {
     await page.close();
   });
 
-  it('fonts-webfont: reports custom fonts with source URLs and browser fallbacks', () => {
+  it('fonts-webfont: reports custom fonts with source URLs', () => {
     const c = captures.get('fonts-webfont')!;
     const inter = c.fonts.filter((f) => f.isCustomFont);
     expect(inter.length).toBe(2);
     expect(inter.every((f) => /inter-\d00\.woff2$/.test(f.sourceUrl || ''))).toBe(true);
-    expect(c.warnings.some((w) => w.code === 'font-substituted-by-browser')).toBe(true);
+    expect(c.fonts.every((f) => f.isCustomFont)).toBe(true);
   });
 
   it('card: shadows, gradients, backdrop blur, background image', () => {

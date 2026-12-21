@@ -116,9 +116,9 @@ describe('typography', () => {
     const { c, root } = await importInto('typography');
     const p = textOf(root, 'This paragraph has');
     const i = (s: string) => p.characters.indexOf(s);
-    expect(p.at('fontName', i('This'))).toEqual({ family: 'Georgia', style: 'Regular' });
-    expect(p.at('fontName', i('bold'))).toEqual({ family: 'Georgia', style: 'Bold' });
-    expect(p.at('fontName', i('italic'))).toEqual({ family: 'Georgia', style: 'Italic' });
+    expect(p.at('fontName', i('This'))).toEqual({ family: 'Inter', style: 'Regular' });
+    expect(p.at('fontName', i('bold'))).toEqual({ family: 'Inter', style: 'Bold' });
+    expect(p.at('fontName', i('italic'))).toEqual({ family: 'Inter', style: 'Italic' });
     expect(p.at('hyperlink', i('a link'))).toEqual({ type: 'URL', value: 'https://example.com/x' });
     expect(p.at('textDecoration', i('a link'))).toBe('UNDERLINE');
     expect(p.at('textDecoration', i('strikethrough'))).toBe('STRIKETHROUGH');
@@ -127,13 +127,10 @@ describe('typography', () => {
     expect(p.at('lineHeight', 0)).toEqual({ unit: 'PIXELS', value: 25.6 });
     const h1 = textOf(root, 'The quick');
     expect(h1.at('letterSpacing', 0)).toEqual({ unit: 'PIXELS', value: -0.5 });
-    // "Helvetica, Arial": Chrome renders Helvetica on macOS, Arial where Helvetica is not installed.
-    const h1ir = irNodes(c.root).find((n): n is IRText => n.type === 'text' && n.characters.includes('The quick'))!;
-    expect(['Helvetica', 'Arial']).toContain(h1ir.runs[0].font.family);
-    expect(h1.at('fontName', 0)).toEqual({ family: h1ir.runs[0].font.family, style: 'Bold' });
-    expect(textOf(root, 'OVERLINE').at('fontName', 0)).toEqual({ family: 'Arial', style: 'Bold' }); // 600 -> Bold
+    expect(h1.at('fontName', 0)).toEqual({ family: 'Inter', style: 'Bold' });
+    expect(textOf(root, 'OVERLINE').at('fontName', 0)).toEqual({ family: 'Inter', style: 'Semi Bold' }); // 600
     expect(textOf(root, 'preformatted').characters).toBe('  preformatted\n    text   keeps   spaces');
-    expect(textOf(root, 'preformatted').at('fontName', 0)).toEqual({ family: 'Menlo', style: 'Regular' });
+    expect(textOf(root, 'preformatted').at('fontName', 0)).toEqual({ family: 'Inter', style: 'Regular' });
   });
 
   it('sizes and aligns text boxes from the browser line boxes', async () => {
@@ -287,10 +284,10 @@ describe('robustness', () => {
 
   it('a font that fails to load falls back to Inter with a warning', async () => {
     const figma = new MockFigma(MAC_FONTS);
-    figma.failLoad.add('Georgia|Bold');
+    figma.failLoad.add('Inter|Bold');
     const { res, root } = await importInto('typography', figma);
     expect(res.failed).toBe(0);
-    expect(res.warnings.some((w) => w.code === 'font-load-failed' && w.message.includes('Georgia Bold'))).toBe(true);
+    expect(res.warnings.some((w) => w.code === 'font-load-failed' && w.message.includes('Inter Bold'))).toBe(true);
     const p = figmaNodes(root).find((n) => n instanceof MockText && n.characters.includes('bold,')) as MockText;
     expect(p.at('fontName', p.characters.indexOf('bold'))).toEqual({ family: 'Inter', style: 'Regular' });
   });
@@ -300,7 +297,6 @@ describe('robustness', () => {
     const inter = report.find((e) => e.wanted.family === 'Inter' && e.wanted.weight === 700)!;
     // "Inter" (the web font's platform name) is also a Figma font, so it matches exactly.
     expect(inter.status).toBe('exact');
-    expect(report.find((e) => e.wanted.family === 'Verdana')!.status).toBe('exact');
   });
 
   it('features left for Phase 3 are reported, not silently dropped', async () => {

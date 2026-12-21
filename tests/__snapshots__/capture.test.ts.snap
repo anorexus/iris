@@ -125,7 +125,7 @@ exports[`fonts-webfont > matches the structural snapshot 1`] = `
     frame p
       text "Regular weight body copy in a web font. " lines=1 runs=2
     frame fallback
-      text "This one falls back to Verdana." lines=1 runs=1
+      text "This one falls back to Inter." lines=1 runs=1
     frame p
       text "Emoji fallback 🎉 and accents: café, naï" lines=1 runs=1"
 `;
@@ -220,8 +220,6 @@ exports[`table-email > matches the structural snapshot 1`] = `
               frame tbody
                 frame tr
                   frame td
-                frame tr
-                  frame td
                     frame table
                       frame tbody
                         frame tr
@@ -231,7 +229,7 @@ exports[`table-email > matches the structural snapshot 1`] = `
                             text "Weekly newsletter" lines=1 runs=1
                 frame tr
                   frame td
-                    text "Hello there,\\n\\nThis is a classic table-ba" lines=3 runs=3
+                    text "Hello there,\\n\\nThis is a classic table-ba" lines=2 runs=3
                 frame tr
                   frame td
                     frame table

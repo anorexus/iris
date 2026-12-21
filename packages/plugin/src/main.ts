@@ -4,7 +4,7 @@ import { buildCapture } from './builder';
 import { fontReport, type FontEntry } from './fonts';
 import type { MainToUi, UiToMain } from './messages';
 
-figma.showUI(__html__, { width: 480, height: 640, themeColors: true, title: 'Iris: HTML to Figma' });
+figma.showUI(__html__, { width: 480, height: 640, themeColors: true, title: 'Iris – HTML import for Figma' });
 
 const post = (m: MainToUi) => figma.ui.postMessage(m);
 let capture: Capture | null = null;

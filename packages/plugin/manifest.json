@@ -1,5 +1,5 @@
 {
-  "name": "Iris: HTML to Figma",
+  "name": "Iris – HTML import for Figma",
   "id": "iris-html-to-figma-local",
   "api": "1.0.0",
   "editorType": ["figma"],

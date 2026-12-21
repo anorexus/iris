@@ -1,4 +1,4 @@
-# Iris: HTML to Figma
+# Iris
 
 Current phase: **Phase 3 (precision) complete and approved.** Image import added and approved.
 

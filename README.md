@@ -4,7 +4,16 @@ Turn any web page into editable Figma layers. Capture it in Chrome, import it in
 
 **[Download](https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip)** · [Website and install guide](https://anorexus.github.io/iris/) · [Release notes](https://github.com/anorexus/iris/releases)
 
-![Sample web page captured with Iris](site/img/demo.png)
+<table>
+  <tr>
+    <th>Chrome extension</th>
+    <th>Figma plugin</th>
+  </tr>
+  <tr>
+    <td valign="top"><img src="site/img/popup.png" width="300" alt="Iris Chrome extension popup"></td>
+    <td valign="top"><img src="site/img/plugin.png" width="300" alt="Iris plugin for Figma"></td>
+  </tr>
+</table>
 
 ## Install
 

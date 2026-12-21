@@ -44,6 +44,13 @@
     "Capture": {
       "additionalProperties": false,
       "properties": {
+        "assets": {
+          "additionalProperties": {
+            "$ref": "#/definitions/ImageAsset"
+          },
+          "description": "Image data keyed by IRImage.src.",
+          "type": "object"
+        },
         "capturedAt": {
           "type": "string"
         },
@@ -709,6 +716,27 @@
         "source",
         "textShadows",
         "type"
+      ],
+      "type": "object"
+    },
+    "ImageAsset": {
+      "additionalProperties": false,
+      "description": "A raster image Figma accepts (PNG, JPEG or GIF, at most 4096px a side).",
+      "properties": {
+        "data": {
+          "type": "string"
+        },
+        "height": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "data",
+        "width",
+        "height"
       ],
       "type": "object"
     },

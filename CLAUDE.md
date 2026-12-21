@@ -1,6 +1,6 @@
 # Iris: HTML to Figma
 
-Current phase: **Phase 3 (precision) complete and approved.** Images are still placeholders.
+Current phase: **Phase 3 (precision) complete and approved.** Image import added and approved.
 
 ## Commands
 - `npm install`, then `npx playwright install chromium` (needed only for the extension e2e test)

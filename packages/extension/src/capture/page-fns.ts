@@ -90,6 +90,43 @@ export function rerotate(attr: string): boolean {
   return true;
 }
 
+/** Fetch an image as a data URL (same-origin or CORS-enabled only). */
+export async function fetchDataUrlInPage(url: string): Promise<string | null> {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return null;
+    const blob = await r.blob();
+    return await new Promise((resolve) => {
+      const f = new FileReader();
+      f.onload = () => resolve(f.result as string);
+      f.onerror = () => resolve(null);
+      f.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
+}
+
+/** Keep PNG/JPEG/GIF up to 4096px as they are; redraw anything else (WebP, AVIF, too large) as PNG. */
+export async function toFigmaImage(dataUrl: string): Promise<{ data: string; width: number; height: number } | null> {
+  try {
+    const img = new Image();
+    img.src = dataUrl;
+    await img.decode();
+    const k = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+    const width = Math.max(1, Math.round(img.naturalWidth * k));
+    const height = Math.max(1, Math.round(img.naturalHeight * k));
+    if (k === 1 && /^data:image\/(png|jpeg|gif)[;,]/.test(dataUrl)) return { data: dataUrl.slice(dataUrl.indexOf(',') + 1), width, height };
+    const c = document.createElement('canvas');
+    c.width = width;
+    c.height = height;
+    c.getContext('2d')!.drawImage(img, 0, 0, width, height);
+    return { data: c.toDataURL('image/png').split(',')[1], width, height };
+  } catch {
+    return null;
+  }
+}
+
 /** Undo prepPage and remove the picker's root marker. */
 export function restorePage(rootAttr: string): boolean {
   const w = window as any;

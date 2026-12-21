@@ -94,10 +94,10 @@ describe('boxes', () => {
     expect(find((n) => n.name === 'wrap').fills).toEqual([]);
   });
 
-  it('image becomes a gray placeholder with the same radius, name and original src', async () => {
+  it('image keeps its radius, name and original src', async () => {
     const { root } = await importInto('boxes');
     const img = figmaNodes(root).find((n) => n.name === 'Red photo') as any;
-    expect(img.fills).toEqual([{ type: 'SOLID', color: PLACEHOLDER_GRAY }]);
+    expect(img.fills[0].type).toBe('IMAGE');
     expect(img.topLeftRadius).toBe(8);
     expect(img.getPluginData('src')).toMatch(/photo\.png$/);
     expect(img.getPluginData('objectFit')).toBe('cover');
@@ -230,6 +230,24 @@ describe('transforms and blend modes', () => {
     const f = (res.root as any).children[0];
     expect([f.width, f.height]).toEqual([n.box.width * 2, n.box.height * 2]);
     expect(f.blendMode).toBe('MULTIPLY');
+  });
+});
+
+describe('images', () => {
+  const images = (root: MockNode) => figmaNodes(root).filter((n: any) => n.fills?.some((p: any) => p.type === 'IMAGE')) as any[];
+
+  it('img and background images become image fills with the right sizing', async () => {
+    const boxes = await importInto('boxes');
+    expect(images(boxes.root).map((n) => n.fills[0].scaleMode)).toEqual(['FILL']); // object-fit: cover
+    const card = await importInto('card');
+    expect(images(card.root).map((n) => n.fills[0].scaleMode)).toEqual(['FILL']); // background-size: cover
+    expect(card.res.warnings.filter((w) => w.code.startsWith('image'))).toEqual([]);
+  });
+
+  it('a missing image stays a placeholder and capture says so', async () => {
+    const { c, root } = await importInto('broken-input');
+    expect(c.warnings.some((w) => w.code === 'image-unavailable')).toBe(true);
+    expect(figmaNodes(root).some((n) => n.name === 'Missing image')).toBe(true);
   });
 });
 

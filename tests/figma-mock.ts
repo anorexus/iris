@@ -180,6 +180,14 @@ export class MockFigma {
     this.created.push(n);
     return n;
   }
+  base64Decode(data: string) {
+    return new Uint8Array(Buffer.from(data, 'base64'));
+  }
+  createImage(bytes: Uint8Array) {
+    const magic = Buffer.from(bytes.slice(0, 3)).toString('hex');
+    if (!['89504e', 'ffd8ff', '474946'].includes(magic)) throw new Error('createImage: not PNG, JPEG or GIF');
+    return { hash: `img${bytes.length}` };
+  }
   async loadFontAsync(f: { family: string; style: string }) {
     const k = `${f.family}|${f.style}`;
     if (this.failLoad.has(k) || !this.fonts.some((x) => x.family === f.family && x.style === f.style)) throw new Error(`font not found ${k}`);

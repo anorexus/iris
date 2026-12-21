@@ -174,6 +174,9 @@ export type IRSvg = Base & { type: 'svg'; markup: string };
 
 export type IRNode = IRFrame | IRText | IRImage | IRSvg;
 
+/** A raster image Figma accepts (PNG, JPEG or GIF, at most 4096px a side). */
+export type ImageAsset = { data: string; width: number; height: number };
+
 export type Capture = {
   version: 1;
   url: string;
@@ -183,6 +186,8 @@ export type Capture = {
   viewport: { width: number; height: number; dpr: number };
   root: IRNode;
   fonts: FontUse[];
+  /** Image data keyed by IRImage.src. */
+  assets?: Record<string, ImageAsset>;
   screenshot: {
     pngBase64: string;
     /** CSS px region of the page the PNG covers. */

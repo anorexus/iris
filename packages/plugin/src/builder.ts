@@ -1,6 +1,6 @@
 /// <reference types="@figma/plugin-typings/plugin-api" />
 /**
- * IR -> Figma nodes (frames, borders, radius, gradients, shadows, text with runs, SVG, image placeholders).
+ * IR -> Figma nodes (frames, borders, radius, gradients, shadows, text with runs, SVG, images).
  * The Figma API is injected so the builder can run against a mock in tests.
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
@@ -8,7 +8,7 @@ import { fitText, pinLines } from './autofit';
 import { fontKey, type FigmaFont } from './fonts';
 import { gradientPaint, shadowEffects } from './paints';
 
-export type BuilderApi = Pick<PluginAPI, 'createFrame' | 'createText' | 'createNodeFromSvg' | 'loadFontAsync'>;
+export type BuilderApi = Pick<PluginAPI, 'createFrame' | 'createText' | 'createNodeFromSvg' | 'loadFontAsync' | 'createImage' | 'base64Decode'>;
 
 export type BuildOptions = {
   /** fontKey -> Figma font (from the font report). */
@@ -238,6 +238,35 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     return f;
   }
 
+  const hashes = new Map<string, string>();
+
+  function imagePaint(ir: IRImage, hash: string): ImagePaint {
+    const base = { type: 'IMAGE' as const, imageHash: hash };
+    const fit = ir.objectFit;
+    if (fit === 'contain') return { ...base, scaleMode: 'FIT' };
+    if (fit === 'cover') return { ...base, scaleMode: 'FILL' };
+    // Stretch to the box: the whole image mapped onto the whole layer.
+    if (fit === 'fill' || fit === '100% 100%') return { ...base, scaleMode: 'CROP', imageTransform: [[1, 0, 0], [0, 1, 0]] };
+    // CSS default for backgrounds: natural size, repeated.
+    if (fit === 'auto' || fit === 'auto auto') return { ...base, scaleMode: 'TILE', scalingFactor: 1 };
+    warn('image-fit', `Image sizing "${fit}" is approximated as "cover"`, ir, 'info');
+    return { ...base, scaleMode: 'FILL' };
+  }
+
+  function makeImage(ir: IRImage, parent: FrameNode | null, parentAbs: { x: number; y: number }): FrameNode {
+    const asset = capture.assets?.[ir.src];
+    const f = makePlaceholder(ir, parent, parentAbs);
+    if (!asset) return f;
+    try {
+      let hash = hashes.get(ir.src);
+      if (!hash) hashes.set(ir.src, (hash = api.createImage(api.base64Decode(asset.data)).hash));
+      f.fills = [imagePaint(ir, hash)];
+    } catch (e) {
+      warn('image-failed', `Figma could not read this image; placeholder used (${(e as Error)?.message || e})`, ir);
+    }
+    return f;
+  }
+
   function makeSvg(ir: IRSvg, parent: FrameNode | null, parentAbs: { x: number; y: number }): FrameNode {
     let f: FrameNode;
     try {
@@ -365,7 +394,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
       // Each node is appended to its parent right after creation, so x/y are parent-relative.
       if (ir.type === 'frame') node = makeFrame(ir, parent, parentAbs);
       else if (ir.type === 'text') node = makeText(ir, parent, parentAbs);
-      else if (ir.type === 'image') node = makePlaceholder(ir, parent, parentAbs);
+      else if (ir.type === 'image') node = makeImage(ir, parent, parentAbs);
       else node = makeSvg(ir, parent, parentAbs);
       if (ir.type !== 'text') applyLook(node as FrameNode, ir, parentAbs);
       created++;

@@ -48,3 +48,7 @@ Gradients and shadows: 111 tests pass. Linear, radial and conic gradients, box a
 Known limits: a box with no background gets a 0% white fill to carry its shadow ; shadow spread is dropped when the layer cannot clip its content. Both are reported as warnings.
 
 Match scores in Figma (Windows): typography 97.3%, card 93.1%, landing 96.3%. Text differences were wrapping; browser line breaks are now pinned (checked in Figma). Card's image placeholder accounts for much of its gap.
+
+## Images
+
+Image data is stored in the capture (`assets`) and imported as image fills. Visual check in Figma: done. `object-position` and `background-position` are not applied; other background sizes are approximated as "cover".

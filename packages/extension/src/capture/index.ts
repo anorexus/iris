@@ -2,10 +2,10 @@
  * capture(): drive CDP to produce an Iris IR capture.
  * Works with any CDP transport: chrome.debugger in the extension, Playwright CDPSession in tests.
  */
-import { IR_VERSION, type Capture, type FontUse, type IRNode, type Warning } from '@iris/ir/types';
+import { IR_VERSION, type Capture, type FontUse, type ImageAsset, type IRNode, type Warning } from '@iris/ir/types';
 import { buildTree, fontSpecOf } from './build';
 import { firstFamily } from './css';
-import { fetchTextInPage, fontFaceSources, fontMetrics, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
+import { fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
 import { ROTATION_ATTR, Snap, STYLE_PROPS } from './snapshot';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -20,6 +20,8 @@ export type CaptureOptions = {
   /** Fetch text for <img src="*.svg">; defaults to fetching inside the page. */
   fetchText?: (url: string) => Promise<string | null>;
   onProgress?: (step: string) => void;
+  /** Fetch an image as a data URL when the browser's resource cache has no copy. */
+  fetchImage?: (url: string) => Promise<string | null>;
 };
 
 export class CaptureError extends Error {}
@@ -51,6 +53,32 @@ function pngSize(b64: string): { width: number; height: number } {
   const bin = atob(b64.slice(0, 64));
   const u32 = (o: number) => ((bin.charCodeAt(o) << 24) | (bin.charCodeAt(o + 1) << 16) | (bin.charCodeAt(o + 2) << 8) | bin.charCodeAt(o + 3)) >>> 0;
   return { width: u32(16), height: u32(20) };
+}
+
+const MIME: [RegExp, string][] = [[/^iVBOR/, 'image/png'], [/^\/9j\//, 'image/jpeg'], [/^R0lGOD/, 'image/gif'], [/^UklGR/, 'image/webp']];
+
+/** The bytes of every image in the tree, taken from the page's loaded resources where possible. */
+async function collectImages(send: Send, root: IRNode, opts: CaptureOptions, warnings: Warning[]): Promise<Record<string, ImageAsset>> {
+  const wanted = new Map<string, string>(); // src -> selector
+  walk(root, (n) => {
+    if (n.type === 'image' && n.src) wanted.set(n.src, n.source.selector);
+  });
+  const assets: Record<string, ImageAsset> = {};
+  if (!wanted.size) return assets;
+  await send('Page.enable').catch(() => undefined);
+  const frameId: string | undefined = await send('Page.getResourceTree').then((r) => r.frameTree.frame.id, () => undefined);
+  for (const [src, selector] of wanted) {
+    let url: string | null = src.startsWith('data:') ? src : null;
+    if (!url && frameId) {
+      const r = await send('Page.getResourceContent', { frameId, url: src }).catch(() => null);
+      if (r?.base64Encoded && r.content) url = `data:${MIME.find(([re]) => re.test(r.content))?.[1] ?? 'application/octet-stream'};base64,${r.content}`;
+    }
+    url ??= (opts.fetchImage ? await opts.fetchImage(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchDataUrlInPage, src).catch(() => null));
+    const asset = url ? await evalPage<ImageAsset | null>(send, toFigmaImage, url).catch(() => null) : null;
+    if (asset) assets[src] = asset;
+    else warnings.push({ code: 'image-unavailable', message: 'Image data could not be read; it imports as a placeholder', selector, severity: 'warning' });
+  }
+  return assets;
 }
 
 function walk(n: IRNode, f: (n: IRNode) => void) {
@@ -233,6 +261,9 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
       else merged.set(k, f);
     }
 
+    progress('Reading images');
+    const assets = await collectImages(send, built.root, opts, warnings);
+
     // Screenshot.
     progress('Taking screenshot');
     const root = built.root;
@@ -267,6 +298,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
       viewport: { width: info.innerWidth, height: info.innerHeight, dpr: info.dpr },
       root,
       fonts: [...merged.values()],
+      assets,
       screenshot: { pngBase64, x: clip.x, y: clip.y, width: clip.width, height: clip.height, scale },
       warnings,
       stats,

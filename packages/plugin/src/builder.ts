@@ -1,13 +1,13 @@
 /// <reference types="@figma/plugin-typings/plugin-api" />
 /**
- * IR -> Figma nodes (frames, borders, radius, gradients, shadows, text with runs, image placeholders).
+ * IR -> Figma nodes (frames, borders, radius, gradients, shadows, text with runs, SVG, image placeholders).
  * The Figma API is injected so the builder can run against a mock in tests.
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
 import { fontKey, type FigmaFont } from './fonts';
 import { gradientPaint, shadowEffects } from './paints';
 
-export type BuilderApi = Pick<PluginAPI, 'createFrame' | 'createText' | 'loadFontAsync'>;
+export type BuilderApi = Pick<PluginAPI, 'createFrame' | 'createText' | 'createNodeFromSvg' | 'loadFontAsync'>;
 
 export type BuildOptions = {
   /** fontKey -> Figma font (from the font report). */
@@ -36,6 +36,16 @@ const solid = (c: RGBA): SolidPaint => ({ type: 'SOLID', color: { r: c.r, g: c.g
 const minSize = (v: number) => (v >= 0.01 ? v : 0.01);
 /** Figma hyperlinks accept web URLs only (file:, javascript:, data: are rejected). */
 const LINKABLE = /^(https?:|mailto:)/i;
+
+/**
+ * Captured markup carries computed CSS values; Figma's SVG reader wants plain numbers. The root
+ * opacity is set on the layer instead, so it is not applied twice.
+ */
+export function figmaSvg(markup: string): string {
+  return markup
+    .replace(/^<svg\b[^>]*>/, (root) => root.replace(/ opacity="[^"]*"/, ''))
+    .replace(/ (stroke-width|stroke-dashoffset|stroke-dasharray|font-size|letter-spacing)="([^"]*)"/g, (_, k, v: string) => ` ${k}="${v.replace(/px/g, '')}"`);
+}
 
 function countNodes(n: IRNode): number {
   return 1 + (n.type === 'frame' ? n.children.reduce((s, c) => s + countNodes(c), 0) : 0);
@@ -205,6 +215,27 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     return f;
   }
 
+  function makeSvg(ir: IRSvg, parent: FrameNode | null, parentAbs: { x: number; y: number }): FrameNode {
+    let f: FrameNode;
+    try {
+      f = api.createNodeFromSvg(figmaSvg(ir.markup));
+    } catch (e) {
+      warn('svg-failed', `Figma could not read this SVG; placeholder used (${(e as Error)?.message || e})`, ir);
+      return makePlaceholder(ir, parent, parentAbs, 'svg-failed');
+    }
+    current = f;
+    parent?.appendChild(f);
+    f.name = ir.name;
+    // The markup carries the box size, so a resize is rarely needed.
+    if (Math.abs(f.width - ir.box.width) > 0.01 || Math.abs(f.height - ir.box.height) > 0.01) f.resize(minSize(ir.box.width), minSize(ir.box.height));
+    f.x = ir.box.x - parentAbs.x;
+    f.y = ir.box.y - parentAbs.y;
+    f.opacity = ir.opacity;
+    f.setPluginData('svg', ir.markup);
+    tag(f, ir);
+    return f;
+  }
+
   function makeFrame(ir: IRFrame, parent: FrameNode | null, parentAbs: { x: number; y: number }): FrameNode {
     const f = api.createFrame();
     current = f;
@@ -290,10 +321,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
       if (ir.type === 'frame') node = makeFrame(ir, parent, parentAbs);
       else if (ir.type === 'text') node = makeText(ir, parent, parentAbs);
       else if (ir.type === 'image') node = makePlaceholder(ir, parent, parentAbs);
-      else {
-        node = makePlaceholder(ir, parent, parentAbs, 'svg-pending');
-        warn('svg-pending', 'SVG import is built in Phase 3; placeholder used (markup kept in plugin data)', ir, 'info');
-      }
+      else node = makeSvg(ir, parent, parentAbs);
       created++;
     } catch (e) {
       failed++;

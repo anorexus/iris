@@ -256,9 +256,25 @@ describe('robustness', () => {
     const codes = new Set(res.warnings.map((w) => w.code));
     expect([...codes].filter((c) => /^(shadow|gradient|blur|text-shadow)-pending$/.test(c))).toEqual([]);
     const svg = await importInto('svg-icons');
-    expect(svg.res.warnings.some((w) => w.code === 'svg-pending')).toBe(true);
-    const ph = figmaNodes(svg.root).find((n) => n.name === 'Star')!;
-    expect(ph.getPluginData('svg')).toContain('<svg');
+    expect(svg.res.warnings.filter((w) => w.code.startsWith('svg'))).toEqual([]);
+  });
+
+  it('SVGs are imported as vectors, with plain numbers and at their captured size', async () => {
+    const { root } = await importInto('svg-icons');
+    const star = figmaNodes(root).find((n) => n.name === 'Star')!;
+    const markup = star.getPluginData('mockSvg');
+    expect(markup).toContain('<path');
+    expect(markup).not.toMatch(/stroke-width="[^"]*px/);
+    expect(markup.slice(0, markup.indexOf('>'))).not.toContain(' opacity=');
+    expect([star.width, star.height]).toEqual([64, 64]);
+  });
+
+  it('an SVG Figma cannot read becomes a placeholder', async () => {
+    const figma = new MockFigma(MAC_FONTS);
+    figma.createNodeFromSvg = () => { throw new Error('bad'); };
+    const { res } = await importInto('svg-icons', figma);
+    expect(res.failed).toBe(0);
+    expect(res.warnings.some((w) => w.code === 'svg-failed')).toBe(true);
   });
 });
 

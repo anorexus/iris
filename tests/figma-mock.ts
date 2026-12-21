@@ -161,6 +161,15 @@ export class MockFigma {
   isLoaded(f: { family: string; style: string }) {
     return this.loaded.has(`${f.family}|${f.style}`);
   }
+  createNodeFromSvg(markup: string) {
+    if (!markup.startsWith('<svg')) throw new Error('createNodeFromSvg: not SVG');
+    const n = frame(this);
+    n.width = Number(/ width="([\d.]+)"/.exec(markup)?.[1] ?? 100);
+    n.height = Number(/ height="([\d.]+)"/.exec(markup)?.[1] ?? 100);
+    n.setPluginData('mockSvg', markup);
+    this.created.push(n);
+    return n;
+  }
   async loadFontAsync(f: { family: string; style: string }) {
     const k = `${f.family}|${f.style}`;
     if (this.failLoad.has(k) || !this.fonts.some((x) => x.family === f.family && x.style === f.style)) throw new Error(`font not found ${k}`);

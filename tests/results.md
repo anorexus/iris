@@ -37,6 +37,8 @@ Figma accuracy scores: not applicable until Phase 3.
 
 ## Phase 3: Precision (in progress)
 
+SVG: inline SVGs are imported as vectors. Visual check in Figma: pending, manual. SVG files used in `<img>` are still placeholders.
+
 Gradients and shadows: 111 tests pass. Linear, radial and conic gradients, box and text shadows, inset shadows and backdrop blur are built. Visual check in Figma: pending, manual.
 
 Known limits: a box with no background gets a 0% white fill to carry its shadow (not yet checked in Figma); shadow spread is dropped when the layer cannot clip its content. Both are reported as warnings.

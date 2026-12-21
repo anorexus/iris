@@ -1,6 +1,7 @@
 /** Plugin UI (iframe): file input, validation, font report, progress, result. */
 import type { Capture, Warning } from '@iris/ir/types';
 import validate from '@iris/ir/standalone';
+import { diffPixels } from './diff';
 import type { FontEntry } from './fonts';
 import type { CaptureForMain, MainToUi, UiToMain } from './messages';
 
@@ -112,6 +113,43 @@ function renderResult(m: Extract<MainToUi, { type: 'done' }>) {
   show('result');
 }
 
+function loadImage(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(blob);
+    img.onload = () => (URL.revokeObjectURL(url), resolve(img));
+    img.onerror = () => reject(new Error('could not read image'));
+    img.src = url;
+  });
+}
+
+async function compare(png: Uint8Array) {
+  const b64 = capture?.screenshot.pngBase64;
+  if (!b64) return void ($('diffText').textContent = 'This capture has no screenshot.');
+  try {
+    const shot = new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/png' });
+    const [ref, render] = await Promise.all([loadImage(shot), loadImage(new Blob([png as BlobPart], { type: 'image/png' }))]);
+    const canvas = $<HTMLCanvasElement>('diff');
+    canvas.width = render.width;
+    canvas.height = render.height;
+    const g = canvas.getContext('2d')!;
+    const pixels = (img: HTMLImageElement) => {
+      g.clearRect(0, 0, canvas.width, canvas.height);
+      g.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return g.getImageData(0, 0, canvas.width, canvas.height);
+    };
+    const a = pixels(ref);
+    const b = pixels(render);
+    const out = g.createImageData(canvas.width, canvas.height);
+    const score = diffPixels(a.data, b.data, out.data);
+    g.putImageData(out, 0, 0);
+    canvas.hidden = false;
+    $('diffText').textContent = `${score.toFixed(1)}% of pixels match. Differences are red.`;
+  } catch (e) {
+    $('diffText').textContent = `Comparison failed: ${(e as Error).message}`;
+  }
+}
+
 window.onmessage = (ev: MessageEvent) => {
   const m = ev.data?.pluginMessage as MainToUi | undefined;
   if (!m) return;
@@ -119,7 +157,12 @@ window.onmessage = (ev: MessageEvent) => {
   else if (m.type === 'progress') {
     $('barFill').style.width = `${(m.done / Math.max(1, m.total)) * 100}%`;
     $('progressText').textContent = `${m.done} / ${m.total} layers`;
-  } else if (m.type === 'done') renderResult(m);
+  } else if (m.type === 'done') {
+    $('diffText').textContent = 'Comparing…';
+    $('diff').hidden = true;
+    renderResult(m);
+  } else if (m.type === 'render') compare(m.png);
+  else if (m.type === 'render-failed') $('diffText').textContent = `Comparison failed: ${m.message}`;
   else if (m.type === 'error') pickError(`Import failed: ${m.message}`);
 };
 

@@ -1,6 +1,6 @@
 # Iris: HTML to Figma
 
-Current phase: **Phase 3 (precision) in progress.** Order: gradients and shadows, SVG, transforms and blend modes, auto-correct and diff. Phase 2 approved.
+Current phase: **Phase 3 (precision) complete and approved.** Images are still placeholders.
 
 ## Commands
 - `npm install`, then `npx playwright install chromium` (needed only for the extension e2e test)
@@ -16,7 +16,7 @@ Current phase: **Phase 3 (precision) in progress.** Order: gradients and shadows
 - `packages/extension/src/capture`: transport-agnostic `capture(send, opts)` (CDP). Used by the service worker (chrome.debugger) and by tests (Playwright CDPSession)
   - `snapshot.ts`: indexed DOMSnapshot; `build.ts`: snapshot to IR; `css.ts`: computed-value parsers; `page-fns.ts`: functions run in the page (must be self-contained, they are sent as source text)
 - `packages/extension/src`: `background.ts` (worker), `picker.ts` (injected), `popup.ts`, `viewer.ts` (debug view), `store.ts` (IndexedDB)
-- `packages/plugin`: Figma plugin. `manifest.json` (import this in Figma desktop), `src/main.ts` (sandbox entry, the only file using the `figma` global), `src/builder.ts` (IR to nodes, Figma API injected), `src/paints.ts` (gradients and shadows, pure), `src/fonts.ts` (font matching/report), `src/ui.*` (bundled into one `dist/ui.html`)
+- `packages/plugin`: Figma plugin. `manifest.json` (import this in Figma desktop), `src/main.ts` (sandbox entry, the only file using the `figma` global), `src/builder.ts` (IR to nodes, Figma API injected), `src/paints.ts` (gradients and shadows, pure), `src/autofit.ts` (text auto-correct), `src/diff.ts` (pixel compare, pure), `src/fonts.ts` (font matching/report), `src/ui.*` (bundled into one `dist/ui.html`)
 - `fixtures/`: test pages; `tests/`: Vitest suites and snapshots; `tests/results.md`: results per phase
 
 ## Conventions

@@ -24,6 +24,23 @@ function freeOrigin(): { x: number; y: number } {
   return { x: right + 200, y: top };
 }
 
+/** PNG of the import at the screenshot's scale, for the UI to compare. */
+async function sendRender(root: FrameNode) {
+  if (!capture) return;
+  const { width, height, scale } = capture.screenshot;
+  if (!(width > 0 && height > 0)) return;
+  const clipped = root.clipsContent;
+  try {
+    root.clipsContent = true; // export exactly the root box
+    const png = await root.exportAsync({ format: 'PNG', constraint: { type: 'SCALE', value: Math.min(scale, 4096 / Math.max(width, height)) } });
+    post({ type: 'render', png });
+  } catch (e) {
+    post({ type: 'render-failed', message: (e as Error)?.message || String(e) });
+  } finally {
+    root.clipsContent = clipped;
+  }
+}
+
 figma.ui.onmessage = async (msg: UiToMain) => {
   try {
     if (msg.type === 'close') {
@@ -40,12 +57,14 @@ figma.ui.onmessage = async (msg: UiToMain) => {
       const result = await buildCapture(figma, capture, {
         fonts,
         origin: freeOrigin(),
+        autoCorrect: true,
         onProgress: (done, total) => post({ type: 'progress', done, total }),
       });
       figma.currentPage.selection = [result.root];
       figma.viewport.scrollAndZoomIntoView([result.root]);
       post({ type: 'done', created: result.created, failed: result.failed, durationMs: result.durationMs, warnings: result.warnings });
       figma.notify(`Iris: imported ${result.created} layers${result.failed ? `, ${result.failed} failed` : ''}`);
+      await sendRender(result.root);
       busy = false;
     }
   } catch (e) {

@@ -4,6 +4,7 @@
  * The Figma API is injected so the builder can run against a mock in tests.
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
+import { fitText, pinLines } from './autofit';
 import { fontKey, type FigmaFont } from './fonts';
 import { gradientPaint, shadowEffects } from './paints';
 
@@ -18,6 +19,8 @@ export type BuildOptions = {
   /** Yield to the host every N nodes (keeps Figma responsive). */
   yieldEvery?: number;
   yieldFn?: () => Promise<void>;
+  /** Adjust text that Figma lays out differently from the browser. */
+  autoCorrect?: boolean;
 };
 
 export type BuildResult = {
@@ -283,7 +286,8 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     current = t;
     parent?.appendChild(t);
     t.fontName = figmaFont(ir.runs[0].font);
-    t.characters = ir.characters;
+    const pinned = opts.autoCorrect ? pinLines(ir) : null;
+    t.characters = pinned ?? ir.characters;
     for (const r of ir.runs) {
       if (r.end <= r.start) continue;
       t.setRangeFontName(r.start, r.end, figmaFont(r.font));
@@ -313,7 +317,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     // captured width so Figma wraps at the same width. Phase 3 corrects any line that still differs.
     const first = ir.lines[0];
     const singleLine = ir.lines.length === 1 && !ir.characters.includes('\n');
-    if (singleLine && ir.align !== 'JUSTIFIED') {
+    if ((singleLine || pinned !== null) && ir.align !== 'JUSTIFIED') {
       t.textAutoResize = 'WIDTH_AND_HEIGHT';
       const w = t.width;
       const left = ir.align === 'CENTER' ? ir.box.x + (ir.box.width - w) / 2 : ir.align === 'RIGHT' ? ir.box.x + ir.box.width - w : ir.box.x;
@@ -327,6 +331,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     // top is the first line box top: content top minus half the leading.
     const lh = lineHeightAt(ir, first.start, first.end);
     t.y = first.y - (lh - first.height) / 2 - parentAbs.y;
+    if (opts.autoCorrect && !fitText(t, ir)) warn('text-wrap', 'Text still lays out differently from the browser (check the font)', ir);
     tag(t, ir);
     return t;
   }

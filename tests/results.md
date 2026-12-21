@@ -37,10 +37,14 @@ Figma accuracy scores: not applicable until Phase 3.
 
 ## Phase 3: Precision (in progress)
 
-Rotation, scale and blend modes are built. Rotated elements are measured upright, so their children rotate with them. Visual check in Figma: pending, manual. Skew and flips are not supported.
+Auto-correct (letter spacing or box width, up to 5%) and a pixel match score are built. Scores below.
 
-SVG: inline SVGs are imported as vectors. Visual check in Figma: pending, manual. SVG files used in `<img>` are still placeholders.
+Rotation, scale and blend modes are built. Rotated elements are measured upright, so their children rotate with them. Visual check in Figma: done. Skew and flips are not supported.
 
-Gradients and shadows: 111 tests pass. Linear, radial and conic gradients, box and text shadows, inset shadows and backdrop blur are built. Visual check in Figma: pending, manual.
+SVG: inline SVGs are imported as vectors. Visual check in Figma: done. SVG files used in `<img>` are still placeholders.
 
-Known limits: a box with no background gets a 0% white fill to carry its shadow (not yet checked in Figma); shadow spread is dropped when the layer cannot clip its content. Both are reported as warnings.
+Gradients and shadows: 111 tests pass. Linear, radial and conic gradients, box and text shadows, inset shadows and backdrop blur are built. Visual check in Figma: done.
+
+Known limits: a box with no background gets a 0% white fill to carry its shadow ; shadow spread is dropped when the layer cannot clip its content. Both are reported as warnings.
+
+Match scores in Figma (Windows): typography 97.3%, card 93.1%, landing 96.3%. Text differences were wrapping; browser line breaks are now pinned (checked in Figma). Card's image placeholder accounts for much of its gap.

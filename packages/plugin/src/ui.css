@@ -18,3 +18,6 @@ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--li
 .warns{max-height:220px;overflow:auto}.sev-error{color:var(--err)}.sev-warning{color:var(--warn)}.sev-info{color:var(--info)}
 code{font:10.5px ui-monospace,monospace}
 [hidden]{display:none!important}
+
+/* Long URLs in warnings wrap instead of widening the table. */
+#warns td { overflow-wrap: anywhere; }

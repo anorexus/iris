@@ -10,6 +10,8 @@ export type UiToMain =
   | { type: 'close' };
 
 export type MainToUi =
+  | { type: 'render'; png: Uint8Array }
+  | { type: 'render-failed'; message: string }
   | { type: 'font-report'; entries: FontEntry[] }
   | { type: 'progress'; done: number; total: number }
   | { type: 'done'; created: number; failed: number; durationMs: number; warnings: Warning[] }

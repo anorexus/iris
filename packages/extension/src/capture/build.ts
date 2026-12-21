@@ -6,7 +6,7 @@ import {
   type TextLine, type TextRun, type Warning, type WarningSeverity,
 } from '@iris/ir/types';
 import { firstFamily, fontWeight, lengthPct, parseColor, parseGradient, parseShadows, parseTransform, px, splitTop } from './css';
-import { Snap, type Style, type TextBox } from './snapshot';
+import { ROTATION_ATTR, Snap, type Style, type TextBox } from './snapshot';
 
 export const SKIP_TAGS = new Set([
   'head', 'script', 'style', 'meta', 'link', 'title', 'template', 'noscript', 'base', 'source', 'track', 'param',
@@ -259,6 +259,12 @@ export function buildTree(input: BuildInput): BuildOutput {
 
   function geometry(st: Style, li: number, ni: number, hasChildren: boolean): Geo {
     const b = snap.bounds(li);
+    const rot = snap.attrs(ni)[ROTATION_ATTR];
+    if (rot && !snap.pseudo(ni)) {
+      // Measured upright (see unrotate): the bounds are the untransformed box.
+      const [ox, oy] = splitTop(st['transform-origin'] || '50% 50%', ' ');
+      return { box: b, transform: [...rot.split(',').map(Number), 0, 0], transformOrigin: { x: lengthPct(ox || '50%', b.width), y: lengthPct(oy || '50%', b.height) } };
+    }
     const t = parseTransform(st.transform);
     if (!t) return { box: b };
     const [a, bb, c, d, e, f] = t.m;
@@ -351,7 +357,7 @@ export function buildTree(input: BuildInput): BuildOutput {
   function framePaints(f: IRFrame): boolean {
     const b = f.borders;
     return (
-      f.fills.length > 0 || f.shadows.length > 0 || f.backdropBlur !== undefined ||
+      f.fills.length > 0 || f.shadows.length > 0 || !!f.transform || f.backdropBlur !== undefined ||
       [b.top, b.right, b.bottom, b.left].some((s) => s.width > 0 && s.color.a > 0)
     );
   }
@@ -370,6 +376,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     if (st.opacity && parseFloat(st.opacity) !== 1) return true;
     if (st['mix-blend-mode'] && st['mix-blend-mode'] !== 'normal') return true;
     if (st.filter && st.filter !== 'none') return true;
+    if (st.transform && st.transform !== 'none') return true;
     return false;
   }
 

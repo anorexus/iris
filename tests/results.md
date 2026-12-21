@@ -37,6 +37,8 @@ Figma accuracy scores: not applicable until Phase 3.
 
 ## Phase 3: Precision (in progress)
 
+Rotation, scale and blend modes are built. Rotated elements are measured upright, so their children rotate with them. Visual check in Figma: pending, manual. Skew and flips are not supported.
+
 SVG: inline SVGs are imported as vectors. Visual check in Figma: pending, manual. SVG files used in `<img>` are still placeholders.
 
 Gradients and shadows: 111 tests pass. Linear, radial and conic gradients, box and text shadows, inset shadows and backdrop blur are built. Visual check in Figma: pending, manual.

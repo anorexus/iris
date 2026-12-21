@@ -48,6 +48,48 @@ export async function prepPage(scrollToTop: boolean): Promise<PageInfo> {
   };
 }
 
+/**
+ * Turn off pure rotations (keeping translation) so the snapshot measures everything inside them
+ * upright. The rotation is recorded in an attribute for the builder. Undone by rerotate.
+ */
+export function unrotate(attr: string): number {
+  const w = window as any;
+  const found: [HTMLElement, string, number[]][] = [];
+  const visit = (root: Document | ShadowRoot) => {
+    root.querySelectorAll('*').forEach((el: any) => {
+      if (el.shadowRoot) visit(el.shadowRoot);
+      if (!el.style) return;
+      const cs = getComputedStyle(el);
+      const m = /^matrix\((.*)\)$/.exec(cs.transform);
+      // Transforms do nothing on non-replaced inline boxes.
+      if (!m || (cs.display === 'inline' && !/^(img|svg|video|canvas|input|textarea|select|button|iframe)$/i.test(el.tagName))) return;
+      const v = m[1].split(',').map(Number);
+      const [a, b, c, d] = v;
+      const rotation = Math.abs(a - d) < 1e-5 && Math.abs(b + c) < 1e-5 && Math.abs(a * a + b * b - 1) < 1e-4;
+      if (rotation && (Math.abs(b) > 1e-6 || a < 0)) found.push([el, el.getAttribute('style'), v]);
+    });
+  };
+  visit(document);
+  w.__irisRotated = found;
+  for (const [el, , v] of found) {
+    el.setAttribute(attr, v.slice(0, 4).join(','));
+    el.style.setProperty('transition', 'none', 'important');
+    el.style.setProperty('transform', `matrix(1, 0, 0, 1, ${v[4]}, ${v[5]})`, 'important');
+  }
+  return found.length;
+}
+
+export function rerotate(attr: string): boolean {
+  const w = window as any;
+  for (const [el, style] of w.__irisRotated || []) {
+    if (style === null) el.removeAttribute('style');
+    else el.setAttribute('style', style);
+    el.removeAttribute(attr);
+  }
+  w.__irisRotated = null;
+  return true;
+}
+
 /** Undo prepPage and remove the picker's root marker. */
 export function restorePage(rootAttr: string): boolean {
   const w = window as any;

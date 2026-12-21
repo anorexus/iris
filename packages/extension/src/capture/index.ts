@@ -5,8 +5,8 @@
 import { IR_VERSION, type Capture, type FontUse, type IRNode, type Warning } from '@iris/ir/types';
 import { buildTree, fontSpecOf } from './build';
 import { firstFamily } from './css';
-import { fetchTextInPage, fontFaceSources, fontMetrics, prepPage, restorePage, serializeSvg, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
-import { Snap, STYLE_PROPS } from './snapshot';
+import { fetchTextInPage, fontFaceSources, fontMetrics, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
+import { ROTATION_ATTR, Snap, STYLE_PROPS } from './snapshot';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Send = (method: string, params?: Record<string, unknown>) => Promise<any>;
@@ -76,12 +76,14 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     }
 
     progress('Reading layout');
+    await evalPage(send, unrotate, ROTATION_ATTR);
     const raw = await send('DOMSnapshot.captureSnapshot', {
       computedStyles: [...STYLE_PROPS],
       includePaintOrder: true,
       includeDOMRects: true,
       includeBlendedBackgroundColors: true,
     });
+    await evalPage(send, rerotate, ROTATION_ATTR);
     const snap = new Snap(raw);
     if (raw.documents.length > 1) {
       warnings.push({ code: 'iframe', message: `${raw.documents.length - 1} iframe document(s) skipped`, selector: 'iframe', severity: 'warning' });
@@ -270,6 +272,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
       stats,
     };
   } finally {
+    await evalPage(send, rerotate, ROTATION_ATTR).catch(() => undefined);
     await evalPage(send, restorePage, ROOT_ATTR).catch(() => undefined);
   }
 }

@@ -21,6 +21,9 @@ export type Style = Record<StyleProp, string>;
 export type TextBox = { start: number; length: number; x: number; y: number; width: number; height: number };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** Set on rotated elements while the snapshot is taken: "a,b,c,d". */
+export const ROTATION_ATTR = 'data-iris-rotation';
+
 export class Snap {
   readonly strings: string[];
   readonly doc: any;

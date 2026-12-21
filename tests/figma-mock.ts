@@ -25,6 +25,16 @@ export class MockNode {
   constructor(type: string, readonly api: MockFigma) {
     this.type = type;
   }
+  set relativeTransform(m: number[][]) {
+    const [[a, c, x], [b, d, y]] = m;
+    if (Math.abs(a * a + b * b - 1) > 1e-3 || Math.abs(a * c + b * d) > 1e-3) throw new Error('relativeTransform: only rotation and translation');
+    this.props.relativeTransform = m;
+    this.x = x;
+    this.y = y;
+  }
+  get relativeTransform() {
+    return this.props.relativeTransform;
+  }
   resize(w: number, h: number) {
     if (!(w >= 0.01) || !(h >= 0.01)) throw new Error(`resize: size must be >= 0.01 (got ${w}x${h})`);
     this.width = w;

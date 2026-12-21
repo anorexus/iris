@@ -47,6 +47,26 @@ export function figmaSvg(markup: string): string {
     .replace(/ (stroke-width|stroke-dashoffset|stroke-dasharray|font-size|letter-spacing)="([^"]*)"/g, (_, k, v: string) => ` ${k}="${v.replace(/px/g, '')}"`);
 }
 
+const BLEND_MODES: Record<string, BlendMode> = {
+  multiply: 'MULTIPLY', screen: 'SCREEN', overlay: 'OVERLAY', darken: 'DARKEN', lighten: 'LIGHTEN',
+  'color-dodge': 'COLOR_DODGE', 'color-burn': 'COLOR_BURN', 'hard-light': 'HARD_LIGHT', 'soft-light': 'SOFT_LIGHT',
+  difference: 'DIFFERENCE', exclusion: 'EXCLUSION', hue: 'HUE', saturation: 'SATURATION', color: 'COLOR',
+  luminosity: 'LUMINOSITY', 'plus-lighter': 'LINEAR_DODGE',
+};
+
+const isRotation = ([a, b, c, d]: number[]) => Math.abs(a - d) < 1e-5 && Math.abs(b + c) < 1e-5 && Math.abs(a * a + b * b - 1) < 1e-4;
+
+/** Figma layers cannot be scaled by a matrix: fold a plain scale into the box (children are already scaled). */
+function unscale(ir: IRNode): IRNode {
+  const t = ir.transform;
+  if (!t || isRotation(t)) return ir;
+  const [a, b, c, d, e, f] = t;
+  if (Math.abs(b) > 1e-9 || Math.abs(c) > 1e-9 || a <= 0 || d <= 0) return ir;
+  const o = ir.transformOrigin || { x: ir.box.width / 2, y: ir.box.height / 2 };
+  const box = { x: ir.box.x + o.x * (1 - a) + e, y: ir.box.y + o.y * (1 - d) + f, width: ir.box.width * a, height: ir.box.height * d };
+  return { ...ir, box, transform: undefined };
+}
+
 function countNodes(n: IRNode): number {
   return 1 + (n.type === 'frame' ? n.children.reduce((s, c) => s + countNodes(c), 0) : 0);
 }
@@ -248,8 +268,6 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     f.clipsContent = ir.clip;
     f.opacity = ir.opacity;
     applyEffects(f, ir);
-    if (ir.blendMode) warn('blend-pending', 'Blend modes are built in Phase 3; skipped', ir, 'info');
-    if (ir.transform) warn('transform-pending', 'Transforms are built in Phase 3; shown untransformed', ir, 'info');
     tag(f, ir);
     return f;
   }
@@ -313,7 +331,29 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     return t;
   }
 
-  async function build(ir: IRNode, parent: FrameNode | null, parentAbs: { x: number; y: number }): Promise<SceneNode | null> {
+  /** Rotation and blend mode, for any layer built from an element. */
+  function applyLook(f: FrameNode, ir: IRNode, parentAbs: { x: number; y: number }) {
+    if (ir.blendMode) {
+      const mode = BLEND_MODES[ir.blendMode];
+      if (mode) f.blendMode = mode;
+      else warn('blend-unsupported', `Blend mode "${ir.blendMode}" has no Figma equivalent`, ir);
+    }
+    if (!ir.transform) return;
+    const [a, b, c, d, e, g] = ir.transform;
+    if (!isRotation(ir.transform)) {
+      warn('transform-unsupported', 'Only rotation and scale are supported; shown untransformed', ir);
+      return;
+    }
+    const o = ir.transformOrigin || { x: ir.box.width / 2, y: ir.box.height / 2 };
+    // Where the top-left corner lands when rotating about the origin.
+    f.relativeTransform = [
+      [a, c, ir.box.x - parentAbs.x + o.x - (a * o.x + c * o.y) + e],
+      [b, d, ir.box.y - parentAbs.y + o.y - (b * o.x + d * o.y) + g],
+    ];
+  }
+
+  async function build(input: IRNode, parent: FrameNode | null, parentAbs: { x: number; y: number }): Promise<SceneNode | null> {
+    const ir = unscale(input);
     let node: SceneNode | null = null;
     current = null;
     try {
@@ -322,6 +362,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
       else if (ir.type === 'text') node = makeText(ir, parent, parentAbs);
       else if (ir.type === 'image') node = makePlaceholder(ir, parent, parentAbs);
       else node = makeSvg(ir, parent, parentAbs);
+      if (ir.type !== 'text') applyLook(node as FrameNode, ir, parentAbs);
       created++;
     } catch (e) {
       failed++;

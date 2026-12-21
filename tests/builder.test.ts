@@ -55,9 +55,11 @@ describe.each(FIXTURES)('%s builds', (name) => {
     const { c, root } = await importInto(name);
     const origin = { x: 1000 - c.root.box.x, y: 50 - c.root.box.y };
     const byId = new Map(irNodes(c.root).map((n) => [n.id, n]));
+    // Rotated layers are checked by their centre below.
+    const rotated = new Set(irNodes(c.root).filter((n) => n.transform).flatMap((n) => irNodes(n).map((k) => k.id)));
     for (const f of figmaNodes(root)) {
       const ir = byId.get(irId(f))!;
-      if (ir.type === 'text') continue;
+      if (ir.type === 'text' || rotated.has(ir.id)) continue;
       const a = f.abs();
       expect(a.x - origin.x, ir.name).toBeCloseTo(ir.box.x, 9);
       expect(a.y - origin.y, ir.name).toBeCloseTo(ir.box.y, 9);
@@ -196,6 +198,38 @@ describe('gradients and shadows', () => {
     const { root } = await importInto('typography');
     const t = figmaNodes(root).find((n) => n instanceof MockText && n.characters === 'Shadowed heading') as any;
     expect(t.effects).toMatchObject([{ type: 'DROP_SHADOW', offset: { x: 0, y: 2 }, radius: 4 }]);
+  });
+});
+
+describe('transforms and blend modes', () => {
+  it('landing: the rotated card turns about its centre; its children stay upright inside it', async () => {
+    const { c, res, root } = await importInto('landing');
+    expect(res.warnings.filter((w) => w.code.startsWith('transform-'))).toEqual([]);
+    const ir = irNodes(c.root).find((n) => n.transform)!;
+    const f = figmaNodes(root).find((n) => irId(n) === ir.id) as any;
+    const [[a, , x], [b, , y]] = f.relativeTransform;
+    expect((Math.atan2(b, a) * 180) / Math.PI).toBeCloseTo(-3, 3);
+    // The centre does not move.
+    const parent = irNodes(c.root).find((n) => n.type === 'frame' && n.children.includes(ir))!;
+    const [w, h] = [ir.box.width, ir.box.height];
+    expect(x + (a * w - b * h) / 2).toBeCloseTo(ir.box.x - parent.box.x + w / 2, 3);
+    expect(y + (b * w + a * h) / 2).toBeCloseTo(ir.box.y - parent.box.y + h / 2, 3);
+    for (const k of irNodes(ir).slice(1)) {
+      expect(k.box.x).toBeGreaterThanOrEqual(ir.box.x);
+      expect(k.box.x + k.box.width).toBeLessThanOrEqual(ir.box.x + w + 0.5);
+    }
+  });
+
+  it('scale is folded into the box; blend modes are mapped', async () => {
+    const c = structuredClone(caps.get('boxes')!) as any;
+    const n = c.root.children[0];
+    n.transform = [2, 0, 0, 2, 0, 0];
+    n.transformOrigin = { x: 0, y: 0 };
+    n.blendMode = 'multiply';
+    const res = await buildCapture(new MockFigma(MAC_FONTS) as never, c, { fonts: new Map(), yieldFn: async () => undefined });
+    const f = (res.root as any).children[0];
+    expect([f.width, f.height]).toEqual([n.box.width * 2, n.box.height * 2]);
+    expect(f.blendMode).toBe('MULTIPLY');
   });
 });
 

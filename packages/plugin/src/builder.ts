@@ -1,10 +1,11 @@
 /// <reference types="@figma/plugin-typings/plugin-api" />
 /**
- * IR -> Figma nodes (Phase 2: frames, borders, radius, text with runs, image placeholders).
+ * IR -> Figma nodes (frames, borders, radius, gradients, shadows, text with runs, image placeholders).
  * The Figma API is injected so the builder can run against a mock in tests.
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
 import { fontKey, type FigmaFont } from './fonts';
+import { gradientPaint, shadowEffects } from './paints';
 
 export type BuilderApi = Pick<PluginAPI, 'createFrame' | 'createText' | 'loadFontAsync'>;
 
@@ -99,7 +100,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     const out: Paint[] = [];
     for (const p of ir.fills as IRPaint[]) {
       if (p.type === 'solid') out.push(solid(p.color));
-      else warn('gradient-pending', `${p.type} gradient fills are built in Phase 3; skipped`, ir, 'info');
+      else out.push(gradientPaint(p, ir.box.width, ir.box.height));
     }
     return out;
   }
@@ -133,6 +134,37 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     const width = Math.max(...visible.map(([, s]) => s.width));
     if (style === 'dashed') f.dashPattern = [width * 3, width * 3];
     else if (style === 'dotted') f.dashPattern = [width, width];
+  }
+
+  /** True when clipping the frame to its box would hide nothing. */
+  function fitsInside(ir: IRFrame, box = ir.box): boolean {
+    const e = 0.5;
+    return ir.children.every((c) => {
+      const b = c.box;
+      if (b.x < box.x - e || b.y < box.y - e || b.x + b.width > box.x + box.width + e || b.y + b.height > box.y + box.height + e) return false;
+      if (c.type === 'frame') return !c.shadows.some((s) => !s.inset) && fitsInside(c, box);
+      return c.type !== 'text' || c.textShadows.length === 0;
+    });
+  }
+
+  function applyEffects(f: FrameNode, ir: IRFrame) {
+    const effects: Effect[] = [];
+    if (ir.shadows.length) {
+      const filled = ir.fills.length > 0;
+      // A box with no background gets an invisible white fill to carry its shadow.
+      if (!filled) f.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0 }];
+      // Figma accepts spread only on a clipping frame with a visible fill.
+      let withSpread = false;
+      if (ir.shadows.some((s) => s.spread !== 0)) {
+        withSpread = filled && (ir.clip || fitsInside(ir));
+        if (withSpread) f.clipsContent = true;
+        else warn('shadow-spread', 'Shadow spread needs a filled layer that can clip its content; spread dropped', ir);
+      }
+      effects.push(...shadowEffects(ir.shadows, withSpread));
+    }
+    // CSS blur() takes a standard deviation; Figma's radius is twice that, as for box-shadow.
+    if (ir.backdropBlur !== undefined) effects.push({ type: 'BACKGROUND_BLUR', blurType: 'NORMAL', radius: ir.backdropBlur * 2, visible: true });
+    if (effects.length) f.effects = effects;
   }
 
   function applyRadius(f: FrameNode, r: [number, number, number, number]) {
@@ -184,8 +216,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     applyRadius(f, ir.radius);
     f.clipsContent = ir.clip;
     f.opacity = ir.opacity;
-    if (ir.shadows.length) warn('shadow-pending', 'Shadows are built in Phase 3; skipped', ir, 'info');
-    if (ir.backdropBlur !== undefined) warn('blur-pending', 'Backdrop blur is built in Phase 3; skipped', ir, 'info');
+    applyEffects(f, ir);
     if (ir.blendMode) warn('blend-pending', 'Blend modes are built in Phase 3; skipped', ir, 'info');
     if (ir.transform) warn('transform-pending', 'Transforms are built in Phase 3; shown untransformed', ir, 'info');
     tag(f, ir);
@@ -227,7 +258,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     t.textAlignVertical = 'TOP';
     t.name = ir.name;
     t.opacity = ir.opacity;
-    if (ir.textShadows.length) warn('text-shadow-pending', 'Text shadows are built in Phase 3; skipped', ir, 'info');
+    if (ir.textShadows.length) t.effects = shadowEffects(ir.textShadows, false);
 
     // Width: browser line boxes. A single line grows freely (never wraps); several lines use the
     // captured width so Figma wraps at the same width. Phase 3 corrects any line that still differs.

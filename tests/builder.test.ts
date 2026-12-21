@@ -165,6 +165,40 @@ describe('typography', () => {
   });
 });
 
+describe('gradients and shadows', () => {
+  const frames = (root: MockNode) => figmaNodes(root).filter((n) => !(n instanceof MockText)) as any[];
+
+  it('card: gradient fills, box shadows, inset shadow and backdrop blur are built', async () => {
+    const { root } = await importInto('card');
+    const paints = frames(root).flatMap((n) => n.fills.map((p: any) => p.type));
+    for (const t of ['GRADIENT_LINEAR', 'GRADIENT_RADIAL', 'GRADIENT_ANGULAR']) expect(paints).toContain(t);
+    const effects = frames(root).flatMap((n) => n.effects ?? []);
+    for (const t of ['DROP_SHADOW', 'INNER_SHADOW', 'BACKGROUND_BLUR']) expect(effects.map((e: any) => e.type)).toContain(t);
+    // CSS "0 10px 30px, 0 1px 2px": the first is on top, so it comes last in Figma.
+    const card = frames(root).find((n) => (n.effects ?? []).length === 2);
+    expect(card.effects.map((e: any) => e.radius)).toEqual([2, 30]);
+  });
+
+  it('landing: the hero behind the white heading has its dark gradient', async () => {
+    const { root } = await importInto('landing');
+    const hero = frames(root).find((n) => n.fills.some((p: any) => p.type === 'GRADIENT_LINEAR'));
+    expect(hero.fills.at(-1).gradientStops).toHaveLength(2);
+  });
+
+  it('a shadow on a box with no background sits on an invisible white fill', async () => {
+    const { res, root } = await importInto('landing');
+    expect(res.warnings.filter((w) => w.code.startsWith('shadow'))).toEqual([]);
+    const cards = frames(root).filter((n) => n.fills[0]?.opacity === 0 && n.effects?.length);
+    expect(cards).toHaveLength(3);
+  });
+
+  it('text shadows are built', async () => {
+    const { root } = await importInto('typography');
+    const t = figmaNodes(root).find((n) => n instanceof MockText && n.characters === 'Shadowed heading') as any;
+    expect(t.effects).toMatchObject([{ type: 'DROP_SHADOW', offset: { x: 0, y: 2 }, radius: 4 }]);
+  });
+});
+
 describe('robustness', () => {
   it('a failing node is skipped with an error warning; the rest still builds', async () => {
     const figma = new MockFigma(MAC_FONTS);
@@ -220,7 +254,7 @@ describe('robustness', () => {
   it('features left for Phase 3 are reported, not silently dropped', async () => {
     const { res } = await importInto('card');
     const codes = new Set(res.warnings.map((w) => w.code));
-    for (const c of ['shadow-pending', 'gradient-pending', 'blur-pending']) expect(codes.has(c), c).toBe(true);
+    expect([...codes].filter((c) => /^(shadow|gradient|blur|text-shadow)-pending$/.test(c))).toEqual([]);
     const svg = await importInto('svg-icons');
     expect(svg.res.warnings.some((w) => w.code === 'svg-pending')).toBe(true);
     const ph = figmaNodes(svg.root).find((n) => n.name === 'Star')!;

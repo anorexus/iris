@@ -16,7 +16,7 @@ Current phase: **Phase 3 (precision) in progress.** Order: gradients and shadows
 - `packages/extension/src/capture`: transport-agnostic `capture(send, opts)` (CDP). Used by the service worker (chrome.debugger) and by tests (Playwright CDPSession)
   - `snapshot.ts`: indexed DOMSnapshot; `build.ts`: snapshot to IR; `css.ts`: computed-value parsers; `page-fns.ts`: functions run in the page (must be self-contained, they are sent as source text)
 - `packages/extension/src`: `background.ts` (worker), `picker.ts` (injected), `popup.ts`, `viewer.ts` (debug view), `store.ts` (IndexedDB)
-- `packages/plugin`: Figma plugin. `manifest.json` (import this in Figma desktop), `src/main.ts` (sandbox entry, the only file using the `figma` global), `src/builder.ts` (IR to nodes, Figma API injected), `src/fonts.ts` (font matching/report), `src/ui.*` (bundled into one `dist/ui.html`)
+- `packages/plugin`: Figma plugin. `manifest.json` (import this in Figma desktop), `src/main.ts` (sandbox entry, the only file using the `figma` global), `src/builder.ts` (IR to nodes, Figma API injected), `src/paints.ts` (gradients and shadows, pure), `src/fonts.ts` (font matching/report), `src/ui.*` (bundled into one `dist/ui.html`)
 - `fixtures/`: test pages; `tests/`: Vitest suites and snapshots; `tests/results.md`: results per phase
 
 ## Conventions

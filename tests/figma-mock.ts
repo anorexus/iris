@@ -57,7 +57,23 @@ export class MockNode {
 }
 
 const FRAME_PROPS = ['fills', 'strokes', 'strokeAlign', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight',
-  'dashPattern', 'topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius', 'clipsContent'];
+  'dashPattern', 'topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius', 'clipsContent', 'effects'];
+
+function checkPaints(paints: any[]) {
+  for (const p of paints) {
+    if (!p.type.startsWith('GRADIENT_')) continue;
+    const [[a, b], [c, d]] = p.gradientTransform;
+    if (!(Math.abs(a * d - b * c) > 1e-12)) throw new Error('fills: gradientTransform is not invertible');
+    if (p.gradientStops.length < 2) throw new Error('fills: a gradient needs two stops');
+    for (const s of p.gradientStops) if (!(s.position >= 0 && s.position <= 1)) throw new Error(`fills: stop position ${s.position}`);
+  }
+}
+
+function checkSpread(n: MockNode, effects: any[]) {
+  if (effects.some((e) => e.spread) && !(n.props.clipsContent && n.props.fills.length)) {
+    throw new Error('effects: spread needs visible fills and clipsContent');
+  }
+}
 
 function frame(api: MockFigma): any {
   const n = new MockNode('FRAME', api);
@@ -66,6 +82,8 @@ function frame(api: MockFigma): any {
   return new Proxy(n, {
     get: (t, k: string) => (FRAME_PROPS.includes(k) ? t.props[k] : (t as any)[k]),
     set: (t, k: string, v) => {
+      if (k === 'fills') checkPaints(v);
+      if (k === 'effects') checkSpread(t, v);
       if (FRAME_PROPS.includes(k)) t.props[k] = v;
       else (t as any)[k] = v;
       return true;

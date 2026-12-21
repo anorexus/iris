@@ -34,3 +34,9 @@ Automated: 98 tests pass (`npm test`). Phase 2 adds 35 of them:
 Visual check in Figma (`boxes`, `typography`): pending, manual.
 
 Figma accuracy scores: not applicable until Phase 3.
+
+## Phase 3: Precision (in progress)
+
+Gradients and shadows: 111 tests pass. Linear, radial and conic gradients, box and text shadows, inset shadows and backdrop blur are built. Visual check in Figma: pending, manual.
+
+Known limits: a box with no background gets a 0% white fill to carry its shadow (not yet checked in Figma); shadow spread is dropped when the layer cannot clip its content. Both are reported as warnings.

@@ -36,3 +36,8 @@ $('pick').addEventListener('click', async () => {
   if (!r.ok) return showError(r.error);
   window.close();
 });
+
+$('last').addEventListener('click', async () => {
+  await chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') });
+  window.close();
+});

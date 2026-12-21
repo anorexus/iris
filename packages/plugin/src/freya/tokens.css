@@ -1,0 +1,40 @@
+/* Copied from freya/library/src/tokens.css (only what the plugin uses). */
+:root {
+  --neutral-20: #E8E8E8;
+  --neutral-110: #18181A;
+  --neutral-130: #0E0E10;
+  --neutral-140: #020203;
+  --background-primary: var(--neutral-110);
+  --background-secondary: var(--neutral-130);
+  --background-tertiary: var(--neutral-140);
+  --outline-low: #FFFFFF14;
+  --outline-medium: #FFFFFF3D;
+  --outline-high: #FFFFFF7A;
+  --typography-title: #E8E8E8;
+  --typography-body: #8C8C8D;
+  --typography-tertiary: #5D5D5F;
+  --typography-positive: #4CAF50;
+  --typography-warning: #FBC02D;
+  --typography-negative: #E91E63;
+  --typography-fill-pill-positive: #4CAF503D;
+  --typography-fill-pill-warning: #FBC02D3D;
+  --fill-quinary: #2F2F31;
+  --font-family-sans: "Manrope", sans-serif;
+  --type-heading-h4-weight: 600;
+  --type-heading-h4-size: 24px;
+  --type-heading-h4-line: 32px;
+  --type-title-m-weight: 500;
+  --type-title-m-size: 16px;
+  --type-title-m-line: 24px;
+  --type-body-xs-size: 13px;
+  --type-body-xs-line: 18px;
+  --type-body-s-size: 14px;
+  --type-body-s-line: 20px;
+  --type-label-s-weight: 600;
+  --type-label-s-size: 12px;
+  --type-label-s-line: 16px;
+  --type-caption-l-size: 12px;
+  --type-caption-l-line: 16px;
+  --duration: 0.2s;
+  --ease: ease;
+}

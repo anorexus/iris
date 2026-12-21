@@ -16,8 +16,8 @@ export type BuildOptions = {
   /** Canvas position of the root frame. */
   origin?: { x: number; y: number };
   onProgress?: (done: number, total: number) => void;
-  /** Yield to the host every N nodes (keeps Figma responsive). */
-  yieldEvery?: number;
+  /** Yield to the host after this many ms of work, so the UI can repaint. */
+  sliceMs?: number;
   yieldFn?: () => Promise<void>;
   /** Adjust text that Figma lays out differently from the browser. */
   autoCorrect?: boolean;
@@ -79,7 +79,8 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
   const warnings: Warning[] = [];
   const seen = new Set<string>();
   const total = countNodes(capture.root);
-  const yieldEvery = opts.yieldEvery ?? 50;
+  const sliceMs = opts.sliceMs ?? 32;
+  let sliceStart = Date.now();
   const yieldFn = opts.yieldFn ?? (() => new Promise<void>((r) => setTimeout(r, 0)));
   let done = 0;
   let created = 0;
@@ -117,9 +118,11 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
 
   async function tick() {
     done++;
-    if (done % yieldEvery === 0) {
+    // By time, not node count: one text or SVG layer can cost as much as hundreds of frames.
+    if (Date.now() - sliceStart >= sliceMs) {
       opts.onProgress?.(done, total);
       await yieldFn();
+      sliceStart = Date.now();
     }
   }
 

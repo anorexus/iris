@@ -4,12 +4,13 @@ import { buildCapture } from './builder';
 import { fontReport, type FontEntry } from './fonts';
 import type { MainToUi, UiToMain } from './messages';
 
-figma.showUI(__html__, { width: 480, height: 640, themeColors: true, title: 'Iris – HTML import for Figma' });
+figma.showUI(__html__, { width: 400, height: 600, themeColors: true, title: 'Iris – HTML import for Figma' });
 
 const post = (m: MainToUi) => figma.ui.postMessage(m);
 let capture: Capture | null = null;
 let report: FontEntry[] = [];
 let busy = false;
+let imported: FrameNode | null = null;
 
 /** Place the import to the right of everything already on the page. */
 function freeOrigin(): { x: number; y: number } {
@@ -45,6 +46,21 @@ figma.ui.onmessage = async (msg: UiToMain) => {
   try {
     if (msg.type === 'close') {
       figma.closePlugin();
+    } else if (msg.type === 'paste') {
+      if (!imported || imported.removed) {
+        figma.notify('Iris: the imported frame is gone.', { error: true });
+        return;
+      }
+      const image = figma.createImage(msg.png);
+      const { width, height } = await image.getSizeAsync();
+      const rect = figma.createRectangle();
+      rect.name = 'Iris: match heatmap';
+      rect.resize(imported.width, (imported.width * height) / width);
+      rect.fills = [{ type: 'IMAGE', imageHash: image.hash, scaleMode: 'FILL' }];
+      rect.x = imported.x + imported.width + 40;
+      rect.y = imported.y;
+      figma.currentPage.selection = [rect];
+      figma.viewport.scrollAndZoomIntoView([imported, rect]);
     } else if (msg.type === 'analyze') {
       capture = msg.capture as unknown as Capture;
       const available = await figma.listAvailableFontsAsync();
@@ -60,6 +76,7 @@ figma.ui.onmessage = async (msg: UiToMain) => {
         autoCorrect: true,
         onProgress: (done, total) => post({ type: 'progress', done, total }),
       });
+      imported = result.root;
       figma.currentPage.selection = [result.root];
       figma.viewport.scrollAndZoomIntoView([result.root]);
       post({ type: 'done', created: result.created, failed: result.failed, durationMs: result.durationMs, warnings: result.warnings });

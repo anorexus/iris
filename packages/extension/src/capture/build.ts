@@ -941,6 +941,9 @@ export function buildTree(input: BuildInput): BuildOutput {
   }
 
   if (input.mode === 'full' && snap.tag(rootNi) === 'html') {
+    // Body overflow applies to the viewport, not the body box, and app pages often leave body 0px
+    // tall around absolute content. The root already clips to the page, so body must not clip.
+    for (const c of root.children) if (c.type === 'frame' && c.source.tag === 'body') c.clip = false;
     // Canvas background propagation: body background paints the canvas when html has none.
     if (root.fills.length === 0) {
       const body = root.children.find((c) => c.type === 'frame' && c.source.tag === 'body') as IRFrame | undefined;

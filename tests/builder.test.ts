@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Browser } from 'playwright';
 import type { Capture, IRNode, IRText } from '../packages/ir/src';
-import { buildCapture, PLACEHOLDER_GRAY } from '../packages/plugin/src/builder';
+import { buildCapture } from '../packages/plugin/src/builder';
 import { fontReport } from '../packages/plugin/src/fonts';
 import { launch, captureFixture } from './browser';
 import { MAC_FONTS, MockFigma, MockNode, MockText } from './figma-mock';
@@ -113,7 +113,7 @@ describe('typography', () => {
   const textOf = (root: MockNode, s: string) => figmaNodes(root).find((n) => n instanceof MockText && n.characters.includes(s)) as MockText;
 
   it('applies every style run with the matched Figma font', async () => {
-    const { c, root } = await importInto('typography');
+    const { root } = await importInto('typography');
     const p = textOf(root, 'This paragraph has');
     const i = (s: string) => p.characters.indexOf(s);
     expect(p.at('fontName', i('This'))).toEqual({ family: 'Inter', style: 'Regular' });

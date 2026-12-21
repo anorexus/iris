@@ -53,28 +53,39 @@ function render(c: Capture) {
   const counts = { error: 0, warning: 0, info: 0 };
   c.warnings.forEach((w) => counts[w.severity]++);
 
-  const jsonBtn = h('button', { class: 'primary' }, 'Download .json');
-  jsonBtn.onclick = () => download(fileName(c, 'json'), new Blob([JSON.stringify(c)], { type: 'application/json' }));
-  const pngBtn = h('button', {}, 'Download screenshot');
+  const json = () => JSON.stringify(c);
+  const button = (label: string, icon: string, cls: string) =>
+    h('button', { class: cls }, label, h('img', { src: `icons/${icon}.svg`, width: '16', height: '16', alt: '' }));
+  const pngBtn = button('Take screenshot', 'screenshot', 'ghost');
   pngBtn.onclick = () => c.screenshot.pngBase64 && download(fileName(c, 'png'), b64ToBlob(c.screenshot.pngBase64, 'image/png'));
+  const copyBtn = button('Copy to clipboard', 'copy', 'outline');
+  copyBtn.onclick = async () => {
+    const label = copyBtn.firstChild!;
+    label.textContent = await navigator.clipboard.writeText(json()).then(() => 'Copied', () => 'Copy failed');
+    setTimeout(() => (label.textContent = 'Copy to clipboard'), 1500);
+  };
+  const jsonBtn = button('Download json', 'download', 'primary');
+  jsonBtn.onclick = () => download(fileName(c, 'json'), new Blob([json()], { type: 'application/json' }));
 
   const s = c.stats;
+  const stat = (value: number, label: string) => h('span', {}, h('b', {}, String(value)), ` ${label}`);
+  const problems = (['error', 'warning', 'info'] as const).map((k) => `${counts[k]} ${k}`).join(' · ');
+
   app.append(
     h('header', {},
-      h('div', { class: 'meta' },
-        h('h1', {}, c.title || 'Iris capture'),
-        h('div', { class: 'url muted' }, c.url),
-        h('div', { class: 'stats' },
-          h('span', {}, h('b', {}, String(s.nodes)), ' nodes'),
-          h('span', {}, `${s.frames} frames · ${s.texts} text · ${s.images} images · ${s.svgs} svg`),
-          h('span', {}, `${c.mode} · ${fmt(c.viewport.width)}×${fmt(c.viewport.height)} @${c.viewport.dpr}x`),
-          h('span', {}, `${s.durationMs} ms`),
-          h('span', { class: valid ? '' : 'error' }, valid ? 'schema ✓' : 'schema ✗'),
-          h('span', {}, `${counts.error} errors · ${counts.warning} warnings · ${counts.info} info`),
-        ),
-      ),
-      h('div', { class: 'btns' }, pngBtn, jsonBtn),
+      h('div', { class: 'brand' }, h('img', { src: 'icons/logomark-small.svg', width: '33', height: '33', alt: '' }), 'Iris'),
+      h('div', { class: 'btns' }, pngBtn, copyBtn, jsonBtn),
     ),
+  );
+
+  const summary = h('section', { class: 'summary' },
+    h('div', { class: 'title' }, h('h1', {}, c.title || 'Iris capture'), h('a', { class: 'url', href: c.url, title: c.url, target: '_blank', rel: 'noreferrer' }, c.url)),
+    h('div', { class: 'stats' },
+      stat(s.nodes, 'nodes'), stat(s.frames, 'frames'), stat(s.texts, 'text'),
+      stat(s.images, 'images'), stat(s.svgs, 'svg'),
+      h('span', { title: problems }, h('b', {}, String(c.warnings.length)), ' warnings'),
+    ),
+    valid ? null : h('div', { class: 'error' }, 'Schema check failed'),
   );
 
   const shot = h('div', { class: 'shot' });
@@ -101,7 +112,7 @@ function render(c: Capture) {
 
   function treeNode(n: IRNode, depth: number): El {
     const kids = n.type === 'frame' ? n.children : [];
-    const tog = h('span', { class: 'tog' }, kids.length ? '▾' : '');
+    const tog = h('span', { class: kids.length ? 'tog open' : 'tog' });
     const row = h('div', { class: 'row', title: n.source.selector },
       tog, h('span', { class: 't' }, n.type), h('span', { class: 'n' }, n.name),
       h('span', { class: 'd' }, `${fmt(n.box.width)}×${fmt(n.box.height)}`));
@@ -110,13 +121,13 @@ function render(c: Capture) {
     if (kids.length) {
       ul = h('ul', {});
       kids.forEach((k) => ul!.append(treeNode(k, depth + 1)));
-      if (depth > 3) (ul.hidden = true), (tog.textContent = '▸');
+      if (depth > 3) (ul.hidden = true), tog.classList.remove('open');
       li.append(ul);
     }
     row.onclick = (e) => {
       if (e.target === tog && ul) {
         ul.hidden = !ul.hidden;
-        tog.textContent = ul.hidden ? '▸' : '▾';
+        tog.classList.toggle('open', !ul.hidden);
         return;
       }
       select(n, row);
@@ -134,17 +145,20 @@ function render(c: Capture) {
 
   app.append(
     h('main', {},
-      h('div', { class: 'left' }, h('h2', {}, 'Layers'), h('div', { class: 'tree' }, h('ul', {}, treeNode(c.root, 0)))),
+      h('div', { class: 'left' }, summary, h('section', {}, h('h2', {}, 'Layers'), h('div', { class: 'tree' }, h('ul', {}, treeNode(c.root, 0))))),
       h('div', { class: 'right' },
-        valid ? null : h('div', { class: 'error' }, h('h2', {}, 'Schema errors'), h('pre', { class: 'props' }, errors.map((e) => `${e.instancePath} ${e.message}`).join('\n'))),
-        h('h2', {}, 'Reference screenshot'),
-        h('div', { class: 'muted' }, `${fmt(c.screenshot.width)}×${fmt(c.screenshot.height)} CSS px at (${fmt(c.screenshot.x)}, ${fmt(c.screenshot.y)}), ${fmt(c.screenshot.scale)} px/px`),
-        shot,
-        h('h2', {}, 'Selected layer'), props,
-        h('h2', {}, `Warnings (${c.warnings.length})`),
-        c.warnings.length ? h('table', {}, h('tr', {}, h('th', {}, 'Severity'), h('th', {}, 'Code'), h('th', {}, 'Message'), h('th', {}, 'Selector')), ...warnRows) : h('p', { class: 'muted' }, 'None.'),
-        h('h2', {}, `Fonts (${c.fonts.length})`),
-        h('table', {}, h('tr', {}, h('th', {}, 'Family'), h('th', {}, 'Style'), h('th', {}, 'PostScript'), h('th', {}, 'Type'), h('th', {}, 'Runs'), h('th', {}, 'Source')), ...fontRows),
+        valid ? null : h('section', { class: 'error' }, h('h2', {}, 'Schema errors'), h('pre', { class: 'props' }, errors.map((e) => `${e.instancePath} ${e.message}`).join('\n'))),
+        h('section', {},
+          h('div', {}, h('h2', {}, 'Reference screenshot'),
+            h('div', { class: 'muted', title: `${c.mode} capture at (${fmt(c.screenshot.x)}, ${fmt(c.screenshot.y)}), ${s.durationMs} ms` },
+              `${fmt(c.screenshot.width)}×${fmt(c.screenshot.height)}px @${fmt(c.screenshot.scale)}`)),
+        ),
+        h('div', { class: 'stage' }, shot),
+        h('section', {}, h('h2', {}, 'Selected layer'), props),
+        h('section', {}, h('h2', {}, `Warnings (${c.warnings.length})`),
+          c.warnings.length ? h('table', {}, h('tr', {}, h('th', {}, 'Severity'), h('th', {}, 'Code'), h('th', {}, 'Message'), h('th', {}, 'Selector')), ...warnRows) : h('p', { class: 'muted' }, 'None.')),
+        h('section', {}, h('h2', {}, `Fonts (${c.fonts.length})`),
+          h('table', {}, h('tr', {}, h('th', {}, 'Family'), h('th', {}, 'Style'), h('th', {}, 'PostScript'), h('th', {}, 'Type'), h('th', {}, 'Runs'), h('th', {}, 'Source')), ...fontRows)),
       ),
     ),
   );

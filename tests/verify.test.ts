@@ -60,3 +60,11 @@ describe('diff', () => {
     expect([...out.slice(4)]).toEqual([230, 0, 40, 255]);
   });
 });
+
+describe('ignored areas', () => {
+  it('leaves ignored pixels out of the score', () => {
+    const a = new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 255]);
+    const b = new Uint8ClampedArray([255, 255, 255, 255, 0, 0, 0, 255]);
+    expect(diffPixels(a, b, new Uint8ClampedArray(8), 2, [{ x: 0, y: 0, width: 1, height: 1 }])).toBe(100);
+  });
+});

@@ -77,12 +77,12 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     expect(reply).toEqual({ ok: true });
     const viewer = await viewerPromise;
     await viewer.waitForSelector('header');
-    const header = await viewer.locator('header').innerText();
-    expect(header).toContain('schema ✓');
-    expect(header).toContain('svg-icons');
+    const summary = await viewer.locator('.summary').innerText();
+    expect(summary).not.toContain('Schema check failed');
+    expect(summary).toContain('svg-icons');
     // The SVG file was fetched by the extension (http), so it is an svg node, not a placeholder.
     expect(await viewer.locator('.tree .row', { hasText: 'Logo file' }).locator('.t').innerText()).toBe('svg');
-    const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download .json').click()]);
+    const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download json').click()]);
     expect(dl.suggestedFilename()).toMatch(/^iris-127\.0\.0\.1-full-.*\.json$/);
     const json = JSON.parse(await readFile((await dl.path())!, 'utf8'));
     const v = validateCapture(json);
@@ -108,7 +108,7 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     await page.keyboard.press('Enter');
     const viewer = await viewerPromise;
     await viewer.waitForSelector('header');
-    expect(await viewer.locator('header').innerText()).toContain('selection');
+    expect(await viewer.locator('.right .muted').first().getAttribute('title')).toContain('selection');
     expect(await viewer.locator('.tree > ul > li > .row .n').first().innerText()).toBe('card');
     // Picker UI and root marker are gone from the page; the click did not navigate the link.
     expect(await page.locator('iris-picker').count()).toBe(0);

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser } from 'playwright';
 import { validateCapture, type Capture, type IRNode, type IRText, type IRFrame, type IRSvg } from '../packages/ir/src';
 import { launch, captureFixture } from './browser';
+import { capture } from '../packages/extension/src/capture';
 
 const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input'];
 
@@ -250,4 +251,14 @@ describe('details', () => {
     expect(await page.evaluate(() => document.querySelectorAll('[data-iris-root]').length)).toBe(0);
     await page.close();
   });
+});
+
+it('a clipping 0px-tall body does not clip the page in full mode', async () => {
+  const page = await browser.newPage();
+  await page.setContent('<!doctype html><body style="overflow:hidden;margin:0"><div style="position:absolute;inset:0;background:red"></div></body>');
+  const cdp = await page.context().newCDPSession(page);
+  const c = await capture((m, p) => cdp.send(m as never, p as never), { mode: 'full' });
+  const body = c.root.type === 'frame' ? c.root.children[0] : undefined;
+  expect(body).toMatchObject({ clip: false, box: { height: 0 } });
+  await page.close();
 });

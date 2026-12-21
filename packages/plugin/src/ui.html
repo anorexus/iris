@@ -1,44 +1,83 @@
 <!doctype html>
 <html><head><meta charset="utf-8"><style>/*CSS*/</style></head>
 <body>
-<main>
-  <section id="pick">
-    <label class="drop" id="drop">
-      <strong>Choose an Iris capture (.json)</strong><br><span class="muted">or drop it here</span>
-      <input id="file" type="file" accept=".json,application/json" hidden>
-    </label>
-    <p id="pickError" class="error" hidden></p>
-  </section>
-
-  <section id="review" hidden>
-    <h2>Capture</h2>
-    <div class="summary" id="summary"></div>
-    <h2 style="margin-top:12px">Fonts</h2>
-    <p class="muted" id="fontStatus">Checking fonts…</p>
-    <table id="fonts" hidden><thead><tr><th>Browser</th><th>Figma</th><th>Status</th></tr></thead><tbody></tbody></table>
-    <div class="row" style="margin-top:12px">
-      <button id="back">Choose another file</button><span class="spacer"></span>
-      <button id="cancel">Cancel</button>
-      <button id="import" class="primary" disabled>Import</button>
+<section id="pick">
+  <div class="panel">
+    <header class="hero">
+      <img data-icon="logo" alt="">
+      <h1>Iris</h1>
+      <p class="subtitle">HTML import for Figma</p>
+      <p class="blurb">Turn any web page into editable<br>Figma layers.</p>
+      <button class="fy-btn small" id="how" aria-expanded="false" aria-controls="howSteps">See how it works <span class="fy-glyph"><img data-icon="arrow" alt=""></span></button>
+    </header>
+    <ol id="howSteps" class="card steps" hidden>
+      <li>Capture a page or element with the Iris Chrome extension.</li>
+      <li>Save the capture as a JSON file.</li>
+      <li>Import it here.</li>
+    </ol>
+    <div class="card paste" id="drop" tabindex="0">
+      <img data-icon="clipboard" alt="">
+      <span>Paste clipboard here</span>
     </div>
-  </section>
+    <p id="pickError" class="error" role="alert" hidden></p>
+    <div class="divider">or import from json</div>
+  </div>
+  <footer>
+    <button class="fy-btn is-primary" id="choose"><span class="fy-glyph"><img data-icon="import" alt=""></span>Import json</button>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </footer>
+</section>
 
-  <section id="progress" hidden>
-    <h2>Importing</h2>
-    <div class="bar"><div id="barFill"></div></div>
-    <p class="muted" id="progressText"></p>
-  </section>
+<section id="review" hidden>
+  <div class="panel">
+    <h2>Capture</h2>
+    <dl id="summary"></dl>
+    <hr>
+    <div>
+      <h2>Fonts</h2>
+      <p class="hint" id="fontStatus">Checking fonts…</p>
+    </div>
+    <div id="fonts"></div>
+  </div>
+  <footer>
+    <button class="fy-btn" id="back"><span class="fy-glyph"><img data-icon="refresh" alt=""></span>Change json</button>
+    <button class="fy-btn is-primary" id="import" disabled>Proceed <span class="fy-glyph"><img data-icon="arrow" alt=""></span></button>
+  </footer>
+</section>
 
-  <section id="result" hidden>
-    <h2>Done</h2>
-    <p id="resultText"></p>
-    <h2>Match with browser</h2>
-    <p class="muted" id="diffText"></p>
-    <canvas id="diff" hidden style="max-width:100%;max-height:220px;border:1px solid #888"></canvas>
-    <h2>Warnings</h2>
-    <div class="warns"><table id="warns"><tbody></tbody></table></div>
-    <div class="row" style="margin-top:12px"><span class="spacer"></span><button id="another">Import another</button><button id="close" class="primary">Close</button></div>
-  </section>
-</main>
+<section id="progress" hidden>
+  <div class="panel center">
+    <div class="spin-logo"><img data-icon="logoEye" alt=""><img class="star" data-icon="logoStar" alt=""></div>
+    <p class="status">Work in progress</p>
+  </div>
+  <div class="meter">
+    <div class="progress-bar"><div class="progress-bar-fill" id="barFill"></div></div>
+    <div class="meter-labels"><span>Importing</span><span id="progressText"></span></div>
+  </div>
+  <footer>
+    <button class="fy-btn" disabled><span class="fy-glyph"><img class="spin" data-icon="refresh" alt=""></span>Processing</button>
+  </footer>
+</section>
+
+<section id="result" hidden>
+  <div class="panel">
+    <header class="hero">
+      <img data-icon="logo" alt="">
+      <p class="status">Complete</p>
+      <p class="hint" id="resultText"></p>
+      <p class="hint" id="diffText"></p>
+    </header>
+    <div class="heatmap">
+      <canvas id="diff" hidden></canvas>
+      <button class="fy-btn small" id="paste" hidden>Paste to file <span class="fy-glyph"><img data-icon="arrow" alt=""></span></button>
+    </div>
+    <div class="warn-head"><img data-icon="warning" alt=""><span>Warning</span><span class="count" id="warnCount"></span></div>
+    <ul id="warns"></ul>
+  </div>
+  <footer>
+    <button class="fy-btn" id="another">Import another</button>
+    <button class="fy-btn is-primary" id="close">Close</button>
+  </footer>
+</section>
 <script>/*JS*/</script>
 </body></html>

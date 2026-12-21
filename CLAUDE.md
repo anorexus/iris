@@ -7,7 +7,7 @@ Current phase: **Phase 3 (precision) complete and approved.** Image import added
 - `npm run build`: regenerate the IR JSON schema + standalone validator, build the extension (`packages/extension/dist`) and the plugin (`packages/plugin/dist`)
 - `npm test`: all Vitest suites (capture uses installed Chrome via CDP; the extension e2e needs a build)
 - `npm run typecheck`
-- `npm run pack`: build, then write `site/download/iris-alpha.zip` (the landing page links to it; commit it to publish a new version)
+- `npm run pack`: build, then write `release/iris-alpha.zip` (local only). Publishing is automatic: a push to `main` that changes the product runs `.github/workflows/release.yml`, which creates a GitHub Release `vMAJOR.MINOR.PATCH` (patch auto-incremented; bump major/minor in `packages/extension/static/manifest.json`). The landing page links to the latest release asset
 - `node scripts/run.mjs scripts/site-assets.ts`: regenerate the landing page's screenshots, fonts and `site/layers.js` from the built extension
 - `node scripts/run.mjs scripts/capture-fixture.ts <fixture> [selector]`: write `test-output/<fixture>.json`
 - `node scripts/run.mjs scripts/export-captures.ts [fixture…]`: write importable captures to `test-output/captures/`

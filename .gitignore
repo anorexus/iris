@@ -1,5 +1,6 @@
 node_modules
 dist
 test-output
+release
 packages/ir/generated
 .DS_Store

@@ -1,11 +1,15 @@
-// Pack the built extension and plugin into site/download/iris-alpha.zip. Usage: npm run pack (builds first)
+// Pack the built extension and plugin into release/iris-alpha.zip. Usage: npm run pack (builds first)
+// IRIS_VERSION overrides the manifest version (set by the release workflow).
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { crc32, deflateRawSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const version = JSON.parse(await readFile(path.join(root, 'packages/extension/dist/manifest.json'), 'utf8')).version;
+const manifestPath = path.join(root, 'packages/extension/dist/manifest.json');
+const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+const version = process.env.IRIS_VERSION || manifest.version;
+await writeFile(manifestPath, JSON.stringify({ ...manifest, version }, null, 2) + '\n');
 const files = [];
 async function add(from, to) {
   for (const e of await readdir(path.join(root, from), { withFileTypes: true, recursive: true })) {
@@ -21,6 +25,7 @@ await add('packages/extension/dist', 'iris/extension');
 await add('packages/plugin/dist', 'iris/plugin/dist');
 files.push(['iris/plugin/manifest.json', await readFile(path.join(root, 'packages/plugin/manifest.json'))]);
 files.push(['iris/README.txt', Buffer.from(`Iris ${version} (alpha)\r\n\r\nKeep this folder in a permanent place. Chrome and Figma load Iris from it.\r\n\r\nChrome: chrome://extensions > Developer mode on > Load unpacked > select "extension"\r\nFigma desktop: Plugins > Development > Import plugin from manifest > plugin/manifest.json\r\n`)]);
+for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) files.push([`iris/${f}`, await readFile(path.join(root, f))]);
 files.sort((a, b) => (a[0] < b[0] ? -1 : 1));
 
 const now = new Date();
@@ -44,6 +49,6 @@ const dir = Buffer.concat(central);
 const end = Buffer.alloc(18);
 end.writeUInt16LE(files.length, 4); end.writeUInt16LE(files.length, 6); end.writeUInt32LE(dir.length, 8); end.writeUInt32LE(offset, 12);
 const zip = Buffer.concat([...body, dir, Buffer.from('PK\x05\x06'), end]);
-await mkdir(path.join(root, 'site/download'), { recursive: true });
-await writeFile(path.join(root, 'site/download/iris-alpha.zip'), zip);
-console.log(`site/download/iris-alpha.zip: v${version}, ${files.length} files, ${(zip.length / 1024).toFixed(0)} KB`);
+await mkdir(path.join(root, 'release'), { recursive: true });
+await writeFile(path.join(root, 'release/iris-alpha.zip'), zip);
+console.log(`release/iris-alpha.zip: v${version}, ${files.length} files, ${(zip.length / 1024).toFixed(0)} KB`);

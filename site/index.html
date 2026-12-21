@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Iris – HTML capture and import for Figma</title>
+<meta name="description" content="Capture any web page in Chrome and import it into Figma as editable layers. Free alpha, with a step-by-step install guide.">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="img/icon-32.png">
+<link rel="preload" href="fonts/manrope-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#install">Skip to the install guide</a>
+<header class="top">
+  <a class="brand" href="#top"><img src="img/logo.svg" width="32" height="32" alt="">Iris <span class="pill">alpha</span></a>
+  <nav aria-label="Page sections">
+    <a href="#install">Install</a><a href="#use">Use</a><a href="#limits">Limits</a><a href="#problems">Problems</a><a href="#faq">FAQ</a>
+  </nav>
+  <a class="btn" href="download/iris-alpha.zip" download>Download</a>
+</header>
+
+<main id="top">
+<section class="hero">
+  <h1>Turn any web page into editable Figma layers</h1>
+  <p class="lead">Capture a page in Chrome. Import it in Figma. Free, with no account and no import limit.</p>
+  <div class="actions">
+    <a class="btn primary" href="download/iris-alpha.zip" download>Download Iris alpha</a>
+    <a class="btn" href="#install">Read the install guide</a>
+  </div>
+  <p class="note">Version 0.1.0. Installed by hand. Needs Chrome 120+ and the Figma desktop app.</p>
+
+  <figure class="demo">
+    <div class="window">
+      <div class="layers">
+        <p>Layers</p>
+        <ul id="layers"></ul>
+      </div>
+      <div class="canvas" id="canvas">
+        <img src="img/demo.png" width="1920" height="1276" alt="Sample web page for a kayak shop, with a headline, a fjord illustration and three products">
+        <div id="mark" hidden><span></span></div>
+      </div>
+    </div>
+    <figcaption>A sample page and the layers Iris captured from it. Point at a layer or at the page.</figcaption>
+  </figure>
+</section>
+
+<section aria-labelledby="how-h">
+  <h2 id="how-h">How it works</h2>
+  <ol class="three">
+    <li><h3>Capture</h3><p>Click Iris in Chrome. Take the full page or one element.</p></li>
+    <li><h3>Import</h3><p>Paste the capture into the Iris plugin in Figma.</p></li>
+    <li><h3>Check</h3><p>Iris compares the result with the original page. You get a match score, a map of the differences and a list of anything it could not copy.</p></li>
+  </ol>
+</section>
+
+<section id="install" aria-labelledby="install-h">
+  <div class="intro">
+    <h2 id="install-h">Install</h2>
+    <p>Iris has two parts: a Chrome extension and a Figma plugin. You need both. During the alpha they are not in the Chrome Web Store or Figma Community, so you add them by hand. You only do this once.</p>
+  </div>
+  <div class="need">
+    <h3>Before you start</h3>
+    <ul>
+      <li>Google Chrome 120 or newer</li>
+      <li>The Figma <strong>desktop app</strong>. The browser version cannot load this plugin.</li>
+      <li>A Figma design file you can edit</li>
+    </ul>
+  </div>
+
+  <article class="step">
+    <div>
+      <h3>Step 1: Download and unzip</h3>
+      <ol>
+        <li>Download <a href="download/iris-alpha.zip" download>iris-alpha.zip</a>.</li>
+        <li>Unzip it. On Windows, right-click it and choose <b>Extract All</b>.</li>
+        <li>Move the <code>iris</code> folder somewhere permanent, such as Documents.</li>
+      </ol>
+      <p class="warn"><strong>Do not move or delete this folder later.</strong> Chrome and Figma load Iris from it.</p>
+      <label class="done"><input type="checkbox" id="done-1"><span>Done when you see <code>extension</code> and <code>plugin</code> inside the <code>iris</code> folder.</span></label>
+    </div>
+    <div class="shot tree" role="img" aria-label="The iris folder contains an extension folder, a plugin folder with manifest.json, and README.txt">
+      <ul>
+        <li class="dir">iris
+          <ul>
+            <li class="dir">extension <em>for Chrome</em></li>
+            <li class="dir">plugin <em>for Figma</em>
+              <ul><li class="dir">dist</li><li>manifest.json</li></ul>
+            </li>
+            <li>README.txt</li>
+          </ul>
+        </li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="step">
+    <div>
+      <h3>Step 2: Add the extension to Chrome</h3>
+      <ol>
+        <li>Paste this in the address bar and press Enter:
+          <span class="copy"><code>chrome://extensions</code><button type="button" class="btn small" data-copy="chrome://extensions">Copy</button></span></li>
+        <li>Turn on <b>Developer mode</b> (top right). Leave it on.</li>
+        <li>Click <b>Load unpacked</b>.</li>
+        <li>Select the <code>extension</code> folder.</li>
+        <li>Click the puzzle icon in the toolbar and pin <b>Iris</b>.</li>
+      </ol>
+      <label class="done"><input type="checkbox" id="done-2"><span>Done when the Iris icon is in your toolbar.</span></label>
+    </div>
+    <figure class="shot">
+      <div class="pins">
+        <img src="img/extensions.png" width="2000" height="840" loading="lazy" alt="The Chrome extensions page with Developer mode on, the Load unpacked button, and Iris installed">
+        <i style="left:84%;top:2.5%;width:15.6%;height:9%"></i>
+        <i style="left:1.4%;top:14%;width:14.3%;height:12%"></i>
+      </div>
+      <figcaption>Developer mode is top right. Load unpacked appears top left once it is on.</figcaption>
+    </figure>
+  </article>
+
+  <article class="step">
+    <div>
+      <h3>Step 3: Add the plugin to Figma</h3>
+      <ol>
+        <li>Open the Figma desktop app and open a design file.</li>
+        <li>Go to <b>Plugins → Development → Import plugin from manifest…</b></li>
+        <li>Open the <code>plugin</code> folder and select <code>manifest.json</code>.</li>
+      </ol>
+      <label class="done"><input type="checkbox" id="done-3"><span>Done when <b>Iris – HTML import for Figma</b> appears under <b>Plugins → Development</b>.</span></label>
+    </div>
+    <figure class="shot">
+      <div class="menus" aria-hidden="true">
+        <ul><li>File</li><li>Edit</li><li>View</li><li class="on">Plugins</li><li>Widgets</li></ul>
+        <ul><li>Manage plugins…</li><li class="on">Development</li></ul>
+        <ul><li class="on">Import plugin from manifest…</li></ul>
+      </div>
+      <figcaption>The menu path, simplified. Your Figma menu has more items.</figcaption>
+    </figure>
+  </article>
+</section>
+
+<section id="use" aria-labelledby="use-h">
+  <div class="intro">
+    <h2 id="use-h">Use Iris</h2>
+    <p>Two halves: capture in Chrome, then import in Figma.</p>
+  </div>
+
+  <article class="step">
+    <div>
+      <h3>Capture the page in Chrome</h3>
+      <ol>
+        <li>Open the page you want. Keep browser zoom at 100%.</li>
+        <li>Click the Iris icon.</li>
+        <li>Choose <b>Capture full page</b> or <b>Capture selection</b>.</li>
+      </ol>
+      <p class="warn">Chrome shows a “started debugging this browser” bar while Iris works. This is expected. Leave it open.</p>
+    </div>
+    <figure class="shot narrow"><img src="img/popup.png" width="640" height="840" loading="lazy" alt="Iris popup with three buttons: Capture full page, Capture selection and Last capture"></figure>
+  </article>
+
+  <article class="step">
+    <div>
+      <h3>To capture one element</h3>
+      <p>Choose <b>Capture selection</b>, click the element, then click <b>Capture</b>. Or use the keyboard:</p>
+      <dl class="keys">
+        <div><dt><kbd>↑</kbd></dt><dd>Select the parent</dd></div>
+        <div><dt><kbd>↓</kbd></dt><dd>Select the child</dd></div>
+        <div><dt><kbd>Enter</kbd></dt><dd>Capture</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Cancel</dd></div>
+      </dl>
+    </div>
+    <figure class="shot"><img src="img/picker.png" width="1920" height="1276" loading="lazy" alt="A product card outlined in green on the sample page, with the Iris selection bar below"></figure>
+  </article>
+
+  <article class="step">
+    <div>
+      <h3>Copy the capture</h3>
+      <ol>
+        <li>A result tab opens when the capture is ready.</li>
+        <li>Click <b>Copy to clipboard</b>.</li>
+      </ol>
+      <p>To keep the capture, or if the clipboard gives you trouble, click <b>Download json</b> instead.</p>
+    </div>
+    <figure class="shot"><img src="img/viewer.png" width="2400" height="1440" loading="lazy" alt="Iris result tab with the layer list, a screenshot of the page, and the Copy to clipboard and Download json buttons"></figure>
+  </article>
+
+  <article class="step">
+    <div>
+      <h3>Import it in Figma</h3>
+      <ol>
+        <li>Run <b>Plugins → Development → Iris – HTML import for Figma</b>.</li>
+        <li>Click <b>Paste clipboard here</b>, then press <kbd>Ctrl</kbd> <kbd>V</kbd> (<kbd>Cmd</kbd> <kbd>V</kbd> on Mac). If you saved a file, click <b>Import json</b>.</li>
+        <li>Check the font list. For the closest match, install any font marked <b>Substituted</b> or <b>Missing</b>, then import again.</li>
+        <li>Click <b>Proceed</b>.</li>
+        <li>Check the match score and warnings. Click <b>Paste to file</b> to place the difference map next to your design. Red means different.</li>
+      </ol>
+    </div>
+    <figure class="shot narrow"><img src="img/plugin.png" width="800" height="1200" loading="lazy" alt="Iris plugin in Figma with a paste area and an Import json button"></figure>
+  </article>
+</section>
+
+<section id="update" aria-labelledby="update-h" class="split">
+  <div>
+    <h2 id="update-h">Update Iris</h2>
+    <p>Alpha versions do not update themselves. Always update both parts together.</p>
+  </div>
+  <ol>
+    <li>Download the new zip.</li>
+    <li>Replace the files in your existing <code>iris</code> folder.</li>
+    <li>In <code>chrome://extensions</code>, click the reload icon on Iris. Refresh any open pages.</li>
+    <li>In Figma, close the plugin and run it again.</li>
+  </ol>
+</section>
+
+<section id="limits" aria-labelledby="limits-h">
+  <div class="intro">
+    <h2 id="limits-h">What to expect</h2>
+    <p>Iris lists what it could not copy exactly, so you know where to look.</p>
+  </div>
+  <div class="three limits">
+    <div><h3 class="ok">Works</h3><ul><li>Editable text, line breaks and links</li><li>Images and inline SVG vectors</li><li>Borders, corners and shadows</li><li>Linear, radial and conic gradients</li><li>Rotation, scale and opacity</li></ul></div>
+    <div><h3 class="mid">Approximate</h3><ul><li>Fonts you do not have installed</li><li>Some image crops and positions</li><li>Oval corners</li><li>Text position in form fields</li><li>3D transforms</li></ul></div>
+    <div><h3 class="no">Not supported yet</h3><ul><li>Auto layout</li><li>Video, canvas and iframes</li><li>Skew and flips</li><li>CSS masks, clip-path and most filters</li><li>Gradient text and repeating gradients</li></ul></div>
+  </div>
+</section>
+
+<section id="privacy" aria-labelledby="privacy-h" class="split">
+  <div>
+    <h2 id="privacy-h">Privacy</h2>
+    <p>There is no Iris server. Captures are made in Chrome and stay on your computer until you share them.</p>
+  </div>
+  <div>
+    <ul>
+      <li>No account.</li>
+      <li>The Figma plugin has no network access.</li>
+      <li>Iris may request a page’s images again from the site that hosts them, so it can include them in the capture.</li>
+    </ul>
+    <h3>Why Chrome asks for broad permissions</h3>
+    <ul>
+      <li><b>Debugger</b> reads the exact layout, styles and fonts of the page. It also triggers the debugging bar.</li>
+      <li><b>All sites</b> lets Iris work on the page you choose and fetch its images.</li>
+    </ul>
+    <p class="warn">A capture contains the page’s text, images and a screenshot. Do not share captures of private or signed-in pages.</p>
+  </div>
+</section>
+
+<section id="problems" aria-labelledby="problems-h">
+  <h2 id="problems-h">Problems</h2>
+  <dl class="fixes">
+    <div><dt>Load unpacked is missing</dt><dd>Turn on <b>Developer mode</b>.</dd></div>
+    <div><dt>Chrome says the manifest is missing</dt><dd>Select the <code>extension</code> folder itself, not <code>iris</code> or the zip.</dd></div>
+    <div><dt>Iris disappeared from Chrome or Figma</dt><dd>The folder was moved or deleted. Put it back or repeat the install steps.</dd></div>
+    <div><dt>Import plugin from manifest is missing</dt><dd>Use the desktop app and open a design file first.</dd></div>
+    <div><dt>“Chrome does not allow capturing this page”</dt><dd><code>chrome://</code> pages and the Chrome Web Store cannot be captured.</dd></div>
+    <div><dt>“Browser zoom is 150%”, or another number</dt><dd>Press <kbd>Ctrl</kbd> <kbd>0</kbd> (<kbd>Cmd</kbd> <kbd>0</kbd> on Mac), then capture again.</dd></div>
+    <div><dt>A local file will not capture</dt><dd>In <code>chrome://extensions</code>, open Iris <b>Details</b> and turn on <b>Allow access to file URLs</b>.</dd></div>
+    <div><dt>“This is not a valid Iris capture”</dt><dd>Update both parts, then capture again.</dd></div>
+    <div><dt>Text looks different</dt><dd>Install the fonts marked Substituted or Missing, then import again.</dd></div>
+  </dl>
+</section>
+
+<section id="faq" aria-labelledby="faq-h" class="split">
+  <h2 id="faq-h">FAQ</h2>
+  <div class="faq">
+    <details open><summary>Is it really free?</summary><p>Yes. There is no paid plan, account or import limit.</p></details>
+    <details><summary>Why is it not in the Chrome Web Store or Figma Community?</summary><p>It is an early alpha. For now you install it by hand.</p></details>
+    <details><summary>Does it work in Figma in the browser?</summary><p>No. Figma loads development plugins only in the desktop app.</p></details>
+    <details><summary>Can I capture pages behind a login?</summary><p>Yes, if you can see the page in Chrome. Treat that capture as private.</p></details>
+    <details><summary>Does it create auto layout?</summary><p>Not yet. Layers are placed at their exact positions on the page.</p></details>
+    <details><summary>Can I capture mobile sizes?</summary><p>There is no size setting. Resize the browser window before you capture.</p></details>
+  </div>
+</section>
+
+<section id="bug" aria-labelledby="bug-h" class="split">
+  <h2 id="bug-h">Report a bug</h2>
+  <div>
+    <p>Send the page URL, the capture JSON, a screenshot of the Figma result and the warnings list. Leave out the JSON if the page is private.</p>
+    <a class="btn" href="https://github.com/anorexus/iris/issues">Report a bug on GitHub</a>
+  </div>
+</section>
+</main>
+
+<footer>
+  <span class="brand"><img src="img/logo.svg" width="24" height="24" alt="">Iris alpha 0.1.0</span>
+  <a href="https://github.com/anorexus">GitHub</a>
+  <span>Not affiliated with Figma or Google.</span>
+</footer>
+<script src="layers.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

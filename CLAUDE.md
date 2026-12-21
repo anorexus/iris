@@ -7,6 +7,8 @@ Current phase: **Phase 3 (precision) complete and approved.** Image import added
 - `npm run build`: regenerate the IR JSON schema + standalone validator, build the extension (`packages/extension/dist`) and the plugin (`packages/plugin/dist`)
 - `npm test`: all Vitest suites (capture uses installed Chrome via CDP; the extension e2e needs a build)
 - `npm run typecheck`
+- `npm run pack`: build, then write `site/download/iris-alpha.zip` (the landing page links to it; commit it to publish a new version)
+- `node scripts/run.mjs scripts/site-assets.ts`: regenerate the landing page's screenshots, fonts and `site/layers.js` from the built extension
 - `node scripts/run.mjs scripts/capture-fixture.ts <fixture> [selector]`: write `test-output/<fixture>.json`
 - `node scripts/run.mjs scripts/export-captures.ts [fixture…]`: write importable captures to `test-output/captures/`
 - `node scripts/run.mjs scripts/results.ts`: print the per-fixture results table for `tests/results.md`
@@ -17,6 +19,7 @@ Current phase: **Phase 3 (precision) complete and approved.** Image import added
   - `snapshot.ts`: indexed DOMSnapshot; `build.ts`: snapshot to IR; `css.ts`: computed-value parsers; `page-fns.ts`: functions run in the page (must be self-contained, they are sent as source text)
 - `packages/extension/src`: `background.ts` (worker), `picker.ts` (injected), `popup.ts`, `viewer.ts` (debug view), `store.ts` (IndexedDB)
 - `packages/plugin`: Figma plugin. `manifest.json` (import this in Figma desktop), `src/main.ts` (sandbox entry, the only file using the `figma` global), `src/builder.ts` (IR to nodes, Figma API injected), `src/paints.ts` (gradients and shadows, pure), `src/autofit.ts` (text auto-correct), `src/diff.ts` (pixel compare, pure), `src/fonts.ts` (font matching/report), `src/ui.*` (bundled into one `dist/ui.html`)
+- `site/`: static landing page (no build step), deployed to GitHub Pages by `.github/workflows/pages.yml` on push to `main`; `site/demo` is the sample page shown in it.
 - `fixtures/`: test pages; `tests/`: Vitest suites and snapshots; `tests/results.md`: results per phase
 
 ## Conventions

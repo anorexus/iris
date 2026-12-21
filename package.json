@@ -8,6 +8,7 @@
   "scripts": {
     "schema": "npm -w @iris/ir run schema",
     "build": "npm run schema && npm -w @iris/extension run build && npm -w @iris/plugin run build",
+    "pack": "npm run build && node scripts/pack-alpha.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/plugin/tsconfig.json"
   },

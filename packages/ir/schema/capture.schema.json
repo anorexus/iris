@@ -477,6 +477,10 @@
         "paintOrder": {
           "type": "number"
         },
+        "position": {
+          "description": "Set when absolute or fixed.",
+          "type": "string"
+        },
         "radius": {
           "items": {
             "type": "number"
@@ -574,6 +578,9 @@
         },
         "paintOrder": {
           "type": "number"
+        },
+        "position": {
+          "type": "string"
         },
         "source": {
           "$ref": "#/definitions/Source"

@@ -191,6 +191,14 @@ describe('gradients and shadows', () => {
     expect(cards).toHaveLength(3);
   });
 
+  it('a gradient on a box with no area is left out instead of failing the layer', async () => {
+    const c = structuredClone(caps.get('card')!) as any;
+    const f = irNodes(c.root).find((n) => n.type === 'frame' && n.fills.some((p) => p.type === 'linear'))!;
+    f.box.height = 0;
+    const res = await buildCapture(new MockFigma(MAC_FONTS) as never, c, { fonts: new Map(), yieldFn: async () => undefined });
+    expect(res.failed).toBe(0);
+  });
+
   it('text shadows are built', async () => {
     const { root } = await importInto('typography');
     const t = figmaNodes(root).find((n) => n instanceof MockText && n.characters === 'Shadowed heading') as any;

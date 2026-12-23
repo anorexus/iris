@@ -12,8 +12,8 @@ const TOLERANCE = 0.5;
 const EXACT = 0.1;
 /** Space beyond the CSS padding up to this size is a margin; more is free space. */
 const MARGIN = 48;
-/** Text may be this much wider or narrower in Figma than the frame that hugs it. */
-const TEXT_SLACK = 1;
+/** Text may be this much off in Figma: its width in a frame that hugs it, or its place on a line. */
+const SLACK = 1;
 
 export type Rect = { x: number; y: number; width: number; height: number };
 type Sides = [top: number, right: number, bottom: number, left: number];
@@ -42,9 +42,8 @@ function shift(items: Item[], positions: number[]): number {
 function padOptions(items: Item[], size: number, strokes: Pads, css: Pads): { pad: Pads; fromCss: boolean }[] {
   const start = Math.min(...items.map((i) => i.at)) - strokes[0];
   const end = size - strokes[1] - Math.max(...items.map((i) => i.at + i.size));
-  if (start < -TOLERANCE) return []; // Figma has no negative padding
   const room = size - strokes[0] - strokes[1];
-  // A frame is never smaller than its padding, so end padding gives way.
+  // Figma has no negative padding, and a frame is never smaller than its padding: end padding gives way.
   return [css, [Math.max(0, start), Math.max(0, end)] as Pads]
     .map(([s, e], i) => ({ pad: [s, Math.min(Math.max(0, e), room - s)] as Pads, fromCss: i === 0 }))
     .filter(({ pad: [s] }) => s >= 0 && s <= room);
@@ -62,8 +61,7 @@ function primaryAxis(items: Item[], size: number, strokes: Pads, css: Pads, cssG
       for (const gap of gaps) {
         const between = align === 'SPACE_BETWEEN';
         const free = room - total - (between ? 0 : gap * (items.length - 1));
-        // Figma's layout versions disagree about overflowing content unless it is aligned to the start.
-        if (align !== 'MIN' && free < -EXACT) continue;
+        if ((align === 'MAX' || align === 'SPACE_BETWEEN') && free < -EXACT) continue;
         let at = strokes[0] + pad[0] + (align === 'CENTER' ? free / 2 : align === 'MAX' ? free : 0);
         const step = between ? free / (items.length - 1) : gap;
         const positions = items.map((i) => {
@@ -86,7 +84,7 @@ function counterAxis(items: Item[], size: number, strokes: Pads, css: Pads, alig
   for (const align of aligns) {
     for (const { pad, fromCss } of padOptions(items, size, strokes, css)) {
       const room = size - strokes[0] - strokes[1] - pad[0] - pad[1];
-      if (align !== 'MIN' && items.some((i) => i.size > room + EXACT)) continue;
+      if (align === 'MAX' && items.some((i) => i.size > room + EXACT)) continue;
       const k = align === 'CENTER' ? 0.5 : align === 'MAX' ? 1 : 0;
       const positions = items.map((i) => strokes[0] + pad[0] + (room - i.size) * k);
       if (shift(items, positions) <= (align === hinted && fromCss ? TOLERANCE : tolerance)) return { align, pad };
@@ -120,6 +118,8 @@ export function inferLayout(size: { width: number; height: number }, items: Rect
       const justify = hints.justifyContent || '';
       const primaryAligns: Layout['primary'][] = ['MIN'];
       if (cssAxis && ALIGN[justify]) primaryAligns.unshift(ALIGN[justify]);
+      // A line of text taller than its frame sticks out on both sides.
+      if (items.length === 1 && !row) primaryAligns.push('CENTER');
       const cssBetween = cssAxis && justify === 'space-between' && items.length > 1;
       const wide = row && items.length > 1 && items[1].x - items[0].x - items[0].width > Math.max(MARGIN, columnGap + TOLERANCE);
       if (cssBetween || wide) primaryAligns.unshift('SPACE_BETWEEN');
@@ -144,8 +144,8 @@ type Child = { ir: IRNode; node: FrameNode | TextNode };
 
 /** Children outside the CSS flow, including a frame's own background images. */
 function isAbsolute(ir: IRNode, parent: IRFrame): boolean {
-  if (ir.type === 'image') return ir.source.selector === parent.source.selector;
-  return ir.type === 'frame' && /absolute|fixed/.test(ir.layoutHints.position);
+  if (ir.type === 'image' && ir.source.selector === parent.source.selector) return true;
+  return /absolute|fixed/.test((ir.type === 'frame' ? ir.layoutHints.position : ir.type === 'text' ? '' : ir.position) || '');
 }
 
 function restoreSize(node: FrameNode | TextNode, width: number, height: number) {
@@ -186,7 +186,7 @@ function hug(f: FrameNode, ir: IRFrame, axis: Axis, content: number, align: Layo
   const size = sizeOf(f, axis);
   const free = size - strokes[s] - strokes[e] - f[start] - f[end] - content;
   const [ds, de] = align === 'CENTER' ? [free / 2, free / 2] : align === 'MAX' ? [free, 0] : [0, free];
-  if (Math.abs(free) <= (margins && free > 0 ? MARGIN : TEXT_SLACK) && f[start] + ds >= 0 && f[end] + de >= 0) {
+  if (Math.abs(free) <= (margins && free > 0 ? MARGIN : SLACK) && f[start] + ds >= 0 && f[end] + de >= 0) {
     f[start] += ds;
     f[end] += de;
   } else if (free > 0 && !ir.clip && (axis === 'Vertical' || align === 'CENTER' || ir.source.tag === 'button')) {
@@ -469,15 +469,59 @@ const NO_SIDE = { width: 0, style: 'none' as const, color: { r: 0, g: 0, b: 0, a
  * `parent` is null for the root, which keeps the page width.
  */
 export function applyLayout(createFrame: () => FrameNode, f: FrameNode, ir: IRFrame, children: Child[], parent: IRFrame | null): boolean {
+  if (applyFlow(createFrame, f, ir, children, parent, new Set())) return true;
+
+  // Layers are in paint order; a positioned one (a sticky header) can come after what it stands before.
   const flow = children.filter((c) => !isAbsolute(c.ir, ir));
+  if (flow.length > 1 && !flow.some((c, i) => flow.some((d, j) => j > i && overlaps(c.node, d.node)))) {
+    const row = /flex/.test(ir.layoutHints.display) && !/^column/.test(ir.layoutHints.flexDirection || 'row');
+    const sorted = [...flow].sort((a, b) => (row ? a.node.x - b.node.x || a.node.y - b.node.y : a.node.y - b.node.y || a.node.x - b.node.x));
+    const moved = sorted.filter((c, i) => c !== flow[i]);
+    // Layers that do not touch can change order unseen, unless they cast a shadow on each other.
+    if (moved.length && !moved.some((c) => c.ir.type === 'frame' && c.ir.shadows.length)) {
+      let k = 0;
+      const next = children.map((c) => (flow.includes(c) ? sorted[k++] : c));
+      reorder(f, next);
+      if (applyFlow(createFrame, f, ir, next, parent, new Set())) return true;
+      reorder(f, children);
+    }
+  }
+
+  // Last resort: lay out what can be, and keep the layers that lie over it or stick out where they are.
+  const pulled = new Set<Child>();
+  const kept: Child[] = [];
+  for (const c of flow) {
+    const n = c.node;
+    if (c.ir.transform || n.x < -SLACK || n.y < -SLACK || kept.some((k) => overlaps(k.node, n))) pulled.add(c);
+    else kept.push(c);
+  }
+  return pulled.size > 0 && kept.length > 0 && applyFlow(createFrame, f, ir, children, parent, pulled);
+}
+
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width - TOLERANCE && b.x < a.x + a.width - TOLERANCE && a.y < b.y + b.height - TOLERANCE && b.y < a.y + a.height - TOLERANCE;
+
+/** Only for a frame without auto layout: appending keeps x and y. */
+function reorder(f: FrameNode, children: Child[]) {
+  for (const c of children) {
+    const { x, y } = c.node;
+    f.appendChild(c.node);
+    c.node.x = x;
+    c.node.y = y;
+  }
+}
+
+function applyFlow(createFrame: () => FrameNode, f: FrameNode, ir: IRFrame, children: Child[], parent: IRFrame | null, pulled: Set<Child>): boolean {
+  const out = (c: Child) => pulled.has(c) || isAbsolute(c.ir, ir);
+  const flow = children.filter((c) => !out(c));
   if (flow.length === 0 || flow.some((c) => c.ir.transform)) return false; // Figma would lay out the rotated bounds
   const hasStroke = f.strokes.length > 0;
   const strokes: Sides = hasStroke ? [f.strokeTopWeight, f.strokeRightWeight, f.strokeBottomWeight, f.strokeLeftWeight] : [0, 0, 0, 0];
   const border = [ir.borders.top, ir.borders.right, ir.borders.bottom, ir.borders.left];
   const cssPadding = ir.layoutHints.padding.map((p, i) => p + border[i].width - strokes[i]) as Sides;
   const size = { width: f.width, height: f.height };
-  const snapshot = (list: Child[]): Snapshot[] => list.map(({ ir: c, node }) => ({
-    node, absolute: isAbsolute(c, ir), transform: node.relativeTransform, x: node.x, y: node.y, width: node.width, height: node.height,
+  const snapshot = (list: Child[]): Snapshot[] => list.map((c) => ({
+    node: c.node, absolute: out(c), transform: c.node.relativeTransform, x: c.node.x, y: c.node.y, width: c.node.width, height: c.node.height,
   }));
   const before = snapshot(children);
   const items = before.filter((b) => !b.absolute);
@@ -545,7 +589,14 @@ export function applyLayout(createFrame: () => FrameNode, f: FrameNode, ir: IRFr
     if (done) return true;
   }
 
-  const layout = inferLayout(size, items, strokes, cssPadding, hints, prefer);
+  let layout = inferLayout(size, items, strokes, cssPadding, hints, prefer);
+  const only = flow[0].ir;
+  if (!layout && flow.length === 1 && (only.type === 'text' || (only.type === 'frame' && only.layoutHints.display === 'inline'))) {
+    // Browsers round where a line of text sits, up to a pixel outside its frame. Put it inside.
+    if (items[0].x < 0 && items[0].x >= -SLACK) items[0].x = 0;
+    if (items[0].y < 0 && items[0].y >= -SLACK) items[0].y = 0;
+    layout = inferLayout(size, items, strokes, cssPadding, hints, prefer);
+  }
   if (layout) return attempt(f, before, hasStroke, stack(flow, layout));
 
   const wrap = inferWrap(size, items, strokes, cssPadding, hints);

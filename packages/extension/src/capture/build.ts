@@ -837,6 +837,8 @@ export function buildTree(input: BuildInput): BuildOutput {
     };
   }
 
+  const outOfFlow = (st: Style) => (/absolute|fixed/.test(st.position || '') ? { position: st.position } : {});
+
   function makeImg(ni: number, li: number, st: Style): IRNode {
     const a = snap.attrs(ni);
     const src = snap.rareString('currentSourceURL', ni) || (a.src ? absUrl(a.src) : '');
@@ -848,7 +850,7 @@ export function buildTree(input: BuildInput): BuildOutput {
         const svg: IRSvg = {
           id: nextId(), type: 'svg', name: svgName({ ...nameInput(ni), title: a.alt }), source: source(ni),
           ...geo, opacity: parseFloat(st.opacity || '1'), paintOrder: 0,
-          markup: sizeSvg(markup, geo.box.width, geo.box.height),
+          markup: sizeSvg(markup, geo.box.width, geo.box.height), ...outOfFlow(st),
         };
         return svg;
       }
@@ -858,7 +860,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     const img: IRImage = {
       id: nextId(), type: 'image', name: imageName({ ...nameInput(ni), src }), source: source(ni),
       ...geo, opacity: parseFloat(st.opacity || '1'), paintOrder: 0,
-      src, radius: radiusOf(st, geo.box.width, geo.box.height, ni), objectFit: st['object-fit'] || 'fill',
+      src, radius: radiusOf(st, geo.box.width, geo.box.height, ni), objectFit: st['object-fit'] || 'fill', ...outOfFlow(st),
     };
     if (a.alt) img.alt = a.alt;
     unsupported(st, ni);
@@ -877,7 +879,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     if (r.unresolvedUse > 0) warn('svg-use', `${r.unresolvedUse} <use> reference(s) could not be resolved`, ni);
     const svg: IRSvg = {
       id: nextId(), type: 'svg', name: svgName({ ...nameInput(ni), title: r.title }), source: source(ni),
-      ...geo, opacity: parseFloat(st.opacity || '1'), paintOrder: 0, markup: r.markup,
+      ...geo, opacity: parseFloat(st.opacity || '1'), paintOrder: 0, markup: r.markup, ...outOfFlow(st),
     };
     const blend = st['mix-blend-mode'];
     if (blend && blend !== 'normal') svg.blendMode = blend;

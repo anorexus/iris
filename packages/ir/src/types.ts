@@ -175,9 +175,11 @@ export type IRImage = Base & {
   alt?: string;
   radius: [number, number, number, number];
   objectFit: string;
+  /** Set when absolute or fixed. */
+  position?: string;
 };
 
-export type IRSvg = Base & { type: 'svg'; markup: string };
+export type IRSvg = Base & { type: 'svg'; markup: string; /** Set when absolute or fixed. */ position?: string };
 
 export type IRNode = IRFrame | IRText | IRImage | IRSvg;
 

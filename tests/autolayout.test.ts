@@ -46,6 +46,10 @@ describe('inferLayout', () => {
     expect(infer(100, 50, [box(-20, 0, 80, 50)])).toBeNull();
   });
 
+  it('text taller than its frame is centred over it', () => {
+    expect(infer(60, 17, [box(0, -3.5, 60, 24)])).toMatchObject({ primary: 'CENTER', padding: [0, 0, 0, 0] });
+  });
+
   it.each([
     ['uneven gaps', [box(0, 0, 10, 10), box(0, 20, 10, 10), box(0, 60, 10, 10)]],
     ['overlap', [box(0, 0, 50, 50), box(10, 10, 50, 50)]],
@@ -144,6 +148,43 @@ describe('auto layout import', () => {
     const flexible = nodes((await build('flex', true)).root).find((n) => mode(n) === 'GRID')!;
     flexible.resize(632, flexible.height);
     expect(flexible.children[0].width).toBeCloseTo((632 - 32 - 20) / 3, 6);
+  });
+
+  /** Build a hand-made page: a root frame holding `child` boxes. */
+  async function custom(kids: { name: string; box: Rect; position?: string; shadows?: unknown[] }[]) {
+    const c = structuredClone(caps.get('boxes')!) as any;
+    const side = { width: 0, style: 'none', color: { r: 0, g: 0, b: 0, a: 0 } };
+    const frame = (name: string, b: Rect, position = 'static', children: unknown[] = [], shadows: unknown[] = []) => ({
+      id: name, type: 'frame', name, source: { tag: 'div', classes: [], selector: name }, box: b, opacity: 1, paintOrder: 0, fills: [],
+      borders: { top: side, right: side, bottom: side, left: side }, radius: [0, 0, 0, 0], shadows, clip: false,
+      layoutHints: { display: 'block', padding: [0, 0, 0, 0], position }, children,
+    });
+    c.root = frame('root', box(0, 0, 400, 300), 'static', kids.map((k) => frame(k.name, k.box, k.position, [], k.shadows)));
+    const res = await buildCapture(new MockFigma(MAC_FONTS) as never, c, { fonts: new Map(), autoLayout: true, yieldFn: async () => undefined });
+    return res.root as unknown as MockNode;
+  }
+
+  it('a sticky header painted last goes back to the top of the column', async () => {
+    const kids = [{ name: 'main', box: box(0, 60, 400, 240) }, { name: 'header', box: box(0, 0, 400, 60), position: 'sticky' }];
+    const root = await custom(kids);
+    expect(mode(root)).toBe('VERTICAL');
+    expect(root.children.map((n) => [n.name, n.y])).toEqual([['header', 0], ['main', 60]]);
+    // With a shadow the paint order shows, so it stays.
+    const shadow = { inset: false, x: 0, y: 2, blur: 4, spread: 0, color: { r: 0, g: 0, b: 0, a: 0.5 } };
+    const kept = await custom([kids[0], { ...kids[1], shadows: [shadow] }]);
+    expect(kept.children.map((n) => [n.name, n.y])).toEqual([['main', 60], ['header', 0]]);
+    expect(mode(kept)).toBe('NONE');
+  });
+
+  it('a layer over the others, or sticking out, is kept in place and the rest is laid out', async () => {
+    const root = await custom([
+      { name: 'a', box: box(0, 0, 400, 100) }, { name: 'over', box: box(50, 50, 100, 100) },
+      { name: 'b', box: box(0, 100, 400, 200) }, { name: 'outside', box: box(-30, 120, 20, 20) },
+    ]);
+    expect(mode(root)).toBe('VERTICAL');
+    expect(root.children.map((n) => [n.name, n.layoutPositioning, n.x, n.y])).toEqual([
+      ['a', 'AUTO', 0, 0], ['over', 'ABSOLUTE', 50, 50], ['b', 'AUTO', 0, 100], ['outside', 'ABSOLUTE', -30, 120],
+    ]);
   });
 
   it('is off unless asked for', async () => {

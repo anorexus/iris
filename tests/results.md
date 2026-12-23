@@ -76,3 +76,9 @@ Figma check of step 1 found that a button should hug with a minimum size; it doe
 Same five pages, captured again and mocked: 608 of 853 frames with two or more children in the flow have auto layout. Largest frame shift over a whole page: 0.51px. Still exact positions: overlaps, mixed alignment, more than four levels of uneven gaps, grid items that overlap.
 
 Visual check of steps 2 and 3 in Figma: pending, manual. Use `fixtures/autolayout.html` and `fixtures/resize.html`.
+
+## Auto layout, step 4: overlaps, overflow and paint order (2026-12-23)
+
+Text taller than its frame is centred over it, and text up to 1px outside its frame is moved inside. Layers painted out of order (a sticky header) are put back in reading order when that cannot show. Layers that overlap others or stick out become absolute children, and the rest is laid out. Captures record when an image or SVG is absolute. A gradient on a box with no area no longer fails the layer.
+
+Same five pages, captured again and mocked: 3687 of 3878 frames with children have auto layout. Of 846 with two or more children in the flow, 637 (75%) keep all of them in the flow, 25 pin some in place and 147 have one left in the flow, mostly layers stacked on each other; 37 keep exact positions. Largest frame shift over a whole page: 0.5px. No layer fails to build.

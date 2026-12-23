@@ -142,7 +142,8 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     const out: Paint[] = [];
     for (const p of ir.fills as IRPaint[]) {
       if (p.type === 'solid') out.push(solid(p.color));
-      else out.push(gradientPaint(p, ir.box.width, ir.box.height));
+      // Figma rejects a gradient on a box with no area, where it would not show anyway.
+      else if (ir.box.width > 0 && ir.box.height > 0) out.push(gradientPaint(p, ir.box.width, ir.box.height));
     }
     return out;
   }

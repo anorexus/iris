@@ -1,4 +1,4 @@
-/* Ported from freya/library/src/components: Button.css, Pill.css, ProgressBar.css. */
+/* Ported from freya/library/src/components: Button.css, Pill.css, ProgressBar.css, AddTransactionCardV2.css (Checkbox). */
 .fy-btn {
   display: inline-flex;
   align-items: center;
@@ -66,3 +66,18 @@
 
 .progress-bar { position: relative; height: 12px; border-radius: 32px; background: var(--background-secondary); }
 .progress-bar-fill { position: absolute; top: 2px; bottom: 2px; left: 2px; max-width: calc(100% - 4px); border-radius: 32px; border: 0.5px solid color-mix(in srgb, var(--neutral-20) 72%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--neutral-20) 8%, transparent), color-mix(in srgb, var(--neutral-20) 48%, transparent)); }
+
+/* Checkbox. Follows a visually hidden input right before it. */
+.fy-check { position: relative; display: flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 3px; border-radius: 8px; background: var(--background-secondary); box-shadow: 0 1px 1px rgba(255, 255, 255, 0.08); }
+/* The ring is its own layer because a gradient background can't transition. */
+.fy-check::before { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(to bottom, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.48)); content: ""; }
+.fy-check-fill { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 5px; background: linear-gradient(to bottom, #fff, #c9c9c9); }
+.fy-check::before, .fy-check-fill { opacity: 0; transition: opacity 200ms var(--ease); }
+/* Draws in left to right once the fill lands. Unchecking hides it with the fill, then resets. */
+.fy-check-mark { display: block; width: 11px; height: 8px; clip-path: inset(0 100% 0 0); transition: clip-path 0s 200ms; }
+input:checked + .fy-check::before, input:checked + .fy-check .fy-check-fill { opacity: 1; }
+input:checked + .fy-check .fy-check-mark { clip-path: inset(0); transition: clip-path 300ms var(--ease) 120ms; }
+input:focus-visible + .fy-check { outline: 1px solid var(--outline-high); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .fy-check::before, .fy-check-fill, .fy-check .fy-check-mark, input:checked + .fy-check .fy-check-mark { transition: none; }
+}

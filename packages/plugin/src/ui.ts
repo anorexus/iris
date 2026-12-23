@@ -12,6 +12,7 @@ import refresh from '../../../assets/refresh.svg';
 import clipboard from '../../../assets/clipboard.svg';
 import importIcon from '../../../assets/import.svg';
 import warning from '../../../assets/warning.svg';
+import check from '../../../assets/checkmark-stroke.svg';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const post = (m: UiToMain) => parent.postMessage({ pluginMessage: m }, '*');
@@ -203,6 +204,7 @@ const icons: Record<string, string> = {
   clipboard,
   import: importIcon,
   warning,
+  check,
 };
 for (const img of Array.from(document.querySelectorAll<HTMLImageElement>('img[data-icon]'))) {
   img.src = `data:image/svg+xml,${encodeURIComponent(icons[img.dataset.icon!])}`;

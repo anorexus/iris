@@ -74,12 +74,13 @@ figma.ui.onmessage = async (msg: UiToMain) => {
         fonts,
         origin: freeOrigin(),
         autoCorrect: true,
+        autoLayout: msg.autoLayout,
         onProgress: (done, total) => post({ type: 'progress', done, total }),
       });
       imported = result.root;
       figma.currentPage.selection = [result.root];
       figma.viewport.scrollAndZoomIntoView([result.root]);
-      post({ type: 'done', created: result.created, failed: result.failed, durationMs: result.durationMs, warnings: result.warnings });
+      post({ type: 'done', created: result.created, failed: result.failed, autoLayouts: result.autoLayouts, durationMs: result.durationMs, warnings: result.warnings });
       figma.notify(`Iris: imported ${result.created} layers${result.failed ? `, ${result.failed} failed` : ''}`);
       await sendRender(result.root);
       busy = false;

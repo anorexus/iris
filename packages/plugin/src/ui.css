@@ -11,6 +11,9 @@ footer .fy-btn{flex:1}
 h1{font-size:var(--type-heading-h4-size);line-height:var(--type-heading-h4-line);font-weight:var(--type-heading-h4-weight)}
 h2,.status,.subtitle{font-size:var(--type-title-m-size);line-height:var(--type-title-m-line);font-weight:var(--type-title-m-weight)}
 .status,.subtitle{color:var(--typography-body)}
+.option{display:flex;align-items:flex-start;gap:12px;cursor:pointer}
+.option input{flex:none;width:16px;height:16px;margin:2px 0;accent-color:var(--typography-positive)}
+.option .hint{display:block}
 .hint{color:var(--typography-body);font-size:var(--type-body-xs-size);line-height:var(--type-body-xs-line)}
 .blurb{color:var(--typography-tertiary);font-size:var(--type-caption-l-size);line-height:var(--type-caption-l-line);margin-bottom:16px}
 .hero{display:flex;flex-direction:column;align-items:center;text-align:center}

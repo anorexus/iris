@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Auto layout test</title><style>
+@font-face{font-family:"Inter Web";src:url(assets/inter-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Inter Web";src:url(assets/inter-700.woff2) format("woff2");font-weight:700}
+*,*::before,*::after{box-sizing:border-box;font-family:"Inter Web",sans-serif}
+body{margin:0;padding:40px;background:#f3f4f6;color:#111827;font-size:16px;line-height:24px}
+h1{margin:0 0 32px;font-size:32px;line-height:40px}
+section{margin:0 0 32px;padding:24px;background:#fff;border-radius:12px}
+h2{margin:0;font-size:18px;line-height:24px}
+.expect{margin:0 0 16px;color:#4b5563;font-size:14px;line-height:20px}
+.tile{width:96px;height:56px;border-radius:8px;background:#93c5fd}
+.demo-row{display:flex;gap:16px;padding:16px;background:#eff6ff}
+.demo-column{width:320px;padding:20px;background:#fef3c7}
+.demo-column p{margin:0 0 12px;padding:8px 12px;background:#fcd34d}
+.demo-column p:last-child{margin:0}
+.demo-navbar{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;background:#111827;color:#fff}
+.demo-links{display:flex;gap:24px}
+.demo-button{display:flex;justify-content:center;align-items:center;width:240px;height:56px;padding:8px 16px;background:#2563eb;color:#fff;border-radius:8px}
+.demo-bordered{display:flex;gap:12px;padding:16px;border:4px solid #7c3aed;border-radius:8px}
+.demo-badge{position:relative;display:flex;gap:16px;width:240px;padding:16px;background:#ecfdf5}
+.dot{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:12px;background:#ef4444}
+.demo-wrap{display:flex;flex-wrap:wrap;gap:12px;width:340px;padding:16px;background:#fee2e2}
+.demo-cells{display:grid;grid-template-columns:repeat(3,96px);gap:12px;padding:16px;background:#fee2e2}
+.demo-uneven{padding:16px;background:#fee2e2}
+.demo-uneven .tile{margin-bottom:8px}
+.demo-uneven .tile:nth-child(2){margin-bottom:40px}
+</style></head><body>
+<h1>Auto layout test</h1>
+<section><h2>1. Row</h2><p class="expect">Layer "demo-row": horizontal, gap 16, padding 16</p><div class="demo-row"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></section>
+<section><h2>2. Column without flex</h2><p class="expect">Layer "demo-column": vertical, gap 12, padding 20</p><div class="demo-column"><p>First</p><p>Second</p><p>Third</p></div></section>
+<section><h2>3. Navigation bar</h2><p class="expect">Layer "demo-navbar": horizontal, gap Auto, centered vertically</p><div class="demo-navbar"><strong>Brand</strong><div class="demo-links"><span>Home</span><span>About</span><span>Contact</span></div></div></section>
+<section><h2>4. Centered button</h2><p class="expect">Layer "demo-button": centered both ways, padding 8 and 16</p><div class="demo-button">Get started</div></section>
+<section><h2>5. Border</h2><p class="expect">Layer "demo-bordered": horizontal, gap 12, padding 16, tiles not under the border</p><div class="demo-bordered"><div class="tile"></div><div class="tile"></div></div></section>
+<section><h2>6. Absolute badge</h2><p class="expect">Layer "demo-badge": horizontal, gap 16, red dot stays on the corner</p><div class="demo-badge"><div class="tile"></div><div class="tile"></div><div class="dot"></div></div></section>
+<section><h2>7. Wrapped row</h2><p class="expect">Layer "demo-wrap": no auto layout yet, looks the same</p><div class="demo-wrap"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></section>
+<section><h2>8. Grid</h2><p class="expect">Layer "demo-cells": no auto layout yet, looks the same</p><div class="demo-cells"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></section>
+<section><h2>9. Uneven gaps</h2><p class="expect">Layer "demo-uneven": no auto layout yet, looks the same</p><div class="demo-uneven"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div></section>
+</body></html>

@@ -6,7 +6,7 @@ export type CaptureForMain = Omit<Capture, 'screenshot'> & { screenshot: Omit<Ca
 
 export type UiToMain =
   | { type: 'analyze'; capture: CaptureForMain }
-  | { type: 'import' }
+  | { type: 'import'; autoLayout: boolean }
   | { type: 'paste'; png: Uint8Array }
   | { type: 'close' };
 
@@ -15,5 +15,5 @@ export type MainToUi =
   | { type: 'render-failed'; message: string }
   | { type: 'font-report'; entries: FontEntry[] }
   | { type: 'progress'; done: number; total: number }
-  | { type: 'done'; created: number; failed: number; durationMs: number; warnings: Warning[] }
+  | { type: 'done'; created: number; failed: number; autoLayouts: number; durationMs: number; warnings: Warning[] }
   | { type: 'error'; message: string };

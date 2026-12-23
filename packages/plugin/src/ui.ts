@@ -111,7 +111,7 @@ function renderResult(m: Extract<MainToUi, { type: 'done' }>) {
   const all = [...m.warnings, ...fontWarnings, ...(capture?.warnings || [])];
   const rank = { error: 0, warning: 1, info: 2 };
   all.sort((a, b) => rank[a.severity] - rank[b.severity]);
-  $('resultText').textContent = `Imported ${m.created} layers in ${(m.durationMs / 1000).toFixed(1)} s${m.failed ? `, ${m.failed} failed` : ''}`;
+  $('resultText').textContent = `Imported ${m.created} layers in ${(m.durationMs / 1000).toFixed(1)} s${m.autoLayouts ? `, ${m.autoLayouts} with auto layout` : ''}${m.failed ? `, ${m.failed} failed` : ''}`;
   $('warnCount').textContent = `${all.length} item${all.length === 1 ? '' : 's'}`;
   const list = $('warns');
   list.textContent = '';
@@ -252,5 +252,5 @@ $('import').onclick = () => {
   setProgress(0);
   $('progressText').textContent = 'Loading fonts…';
   show('progress');
-  post({ type: 'import' });
+  post({ type: 'import', autoLayout: $<HTMLInputElement>('autoLayout').checked });
 };

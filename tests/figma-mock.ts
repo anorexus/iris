@@ -1,7 +1,8 @@
 /**
  * Minimal in-memory stand-in for the Figma plugin API, enough for the builder.
  * It enforces the real API's rules that matter to us: fonts must be loaded before text is
- * written, ranges must be valid, sizes must be >= 0.01.
+ * written, ranges must be valid, sizes must be >= 0.01. Auto layout moves and resizes layers as
+ * Figma does: turning it on hugs the content, and x/y of children in the flow cannot be set.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type RangeCall = { prop: string; start: number; end: number; value: any };
@@ -12,8 +13,8 @@ export class MockNode {
   id = `m${nextId++}`;
   type: string;
   name = '';
-  x = 0;
-  y = 0;
+  private pos = { x: 0, y: 0 };
+  private positioning = 'AUTO';
   width = 100;
   height = 100;
   opacity = 1;
@@ -25,6 +26,60 @@ export class MockNode {
   constructor(type: string, readonly api: MockFigma) {
     this.type = type;
   }
+  get layoutPositioning() {
+    return this.positioning;
+  }
+  set layoutPositioning(v: string) {
+    if (v === 'ABSOLUTE' && (this.parent?.props.layoutMode ?? 'NONE') === 'NONE') throw new Error('layoutPositioning: parent has no auto layout');
+    this.positioning = v;
+    this.parent?.layout();
+  }
+  private get inFlow() {
+    return !!this.parent && (this.parent.props.layoutMode ?? 'NONE') !== 'NONE' && this.layoutPositioning === 'AUTO';
+  }
+  get x() {
+    return this.pos.x;
+  }
+  set x(v: number) {
+    if (!this.inFlow) this.pos.x = v;
+  }
+  get y() {
+    return this.pos.y;
+  }
+  set y(v: number) {
+    if (!this.inFlow) this.pos.y = v;
+  }
+  /** Figma's auto layout for one row or column (layout version of July 2026). */
+  layout() {
+    const p = this.props;
+    if ((p.layoutMode ?? 'NONE') === 'NONE') return;
+    const row = p.layoutMode === 'HORIZONTAL';
+    const kids = this.children.filter((c) => c.layoutPositioning === 'AUTO');
+    const stroke = (side: string) => (p.strokesIncludedInLayout && p.strokes?.length ? p[`stroke${side}Weight`] ?? 1 : 0);
+    const inset = (side: string) => (p[`padding${side}`] ?? 0) + stroke(side);
+    const [s, e, S, E] = row ? ['Left', 'Right', 'Top', 'Bottom'].map(inset) : ['Top', 'Bottom', 'Left', 'Right'].map(inset);
+    const main = (n: MockNode) => (row ? n.width : n.height);
+    const cross = (n: MockNode) => (row ? n.height : n.width);
+    const sum = kids.reduce((t, k) => t + main(k), 0);
+    let gap = p.itemSpacing ?? 0;
+    const setMain = (v: number) => (row ? (this.width = v) : (this.height = v));
+    const setCross = (v: number) => (row ? (this.height = v) : (this.width = v));
+    if (p.primaryAxisSizingMode !== 'FIXED') setMain(s + e + sum + gap * Math.max(0, kids.length - 1));
+    if (p.counterAxisSizingMode !== 'FIXED') setCross(S + E + Math.max(0, ...kids.map(cross)));
+    setMain(Math.max(main(this), s + e));
+    setCross(Math.max(cross(this), S + E));
+    const align = p.primaryAxisAlignItems ?? 'MIN';
+    if (align === 'SPACE_BETWEEN') gap = kids.length > 1 ? Math.max(0, (main(this) - s - e - sum) / (kids.length - 1)) : 0;
+    const used = sum + gap * Math.max(0, kids.length - 1);
+    const left = main(this) - s - e - used;
+    let at = s + (align === 'CENTER' ? left / 2 : align === 'MAX' ? left : 0);
+    for (const k of kids) {
+      const room = cross(this) - S - E - cross(k);
+      const c = S + (p.counterAxisAlignItems === 'CENTER' ? room / 2 : p.counterAxisAlignItems === 'MAX' ? room : 0);
+      k.pos = row ? { x: at, y: c } : { x: c, y: at };
+      at += main(k) + gap;
+    }
+  }
   set relativeTransform(m: number[][]) {
     const [[a, c, x], [b, d, y]] = m;
     if (Math.abs(a * a + b * b - 1) > 1e-3 || Math.abs(a * c + b * d) > 1e-3) throw new Error('relativeTransform: only rotation and translation');
@@ -33,19 +88,22 @@ export class MockNode {
     this.y = y;
   }
   get relativeTransform() {
-    return this.props.relativeTransform;
+    const [[a, c], [b, d]] = this.props.relativeTransform ?? [[1, 0], [0, 1]];
+    return [[a, c, this.x], [b, d, this.y]];
   }
   resize(w: number, h: number) {
     if (!(w >= 0.01) || !(h >= 0.01)) throw new Error(`resize: size must be >= 0.01 (got ${w}x${h})`);
     this.width = w;
     this.height = h;
     if (this.type === 'TEXT') this.props.textAutoResize = 'NONE';
+    this.layout();
   }
   appendChild(c: MockNode) {
     if (this.type !== 'FRAME') throw new Error('appendChild on non-frame');
     if (c.parent) c.parent.children = c.parent.children.filter((x) => x !== c);
     c.parent = this;
     this.children.push(c);
+    this.layout();
   }
   remove() {
     this.removed = true;
@@ -68,6 +126,8 @@ export class MockNode {
 
 const FRAME_PROPS = ['fills', 'strokes', 'strokeAlign', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight',
   'dashPattern', 'topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius', 'clipsContent', 'effects'];
+const LAYOUT_PROPS = ['layoutMode', 'primaryAxisSizingMode', 'counterAxisSizingMode', 'strokesIncludedInLayout', 'paddingTop', 'paddingRight',
+  'paddingBottom', 'paddingLeft', 'itemSpacing', 'primaryAxisAlignItems', 'counterAxisAlignItems'];
 
 function checkPaints(paints: any[]) {
   for (const p of paints) {
@@ -89,12 +149,18 @@ function frame(api: MockFigma): any {
   const n = new MockNode('FRAME', api);
   n.props.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }]; // Figma's default white fill
   n.props.clipsContent = true; // Figma's default
+  n.props.layoutMode = 'NONE';
+  n.props.strokesIncludedInLayout = true; // default since July 2026
   return new Proxy(n, {
-    get: (t, k: string) => (FRAME_PROPS.includes(k) ? t.props[k] : (t as any)[k]),
+    get: (t, k: string) => (FRAME_PROPS.includes(k) || LAYOUT_PROPS.includes(k) ? t.props[k] : (t as any)[k]),
     set: (t, k: string, v) => {
       if (k === 'fills') checkPaints(v);
       if (k === 'effects') checkSpread(t, v);
-      if (FRAME_PROPS.includes(k)) t.props[k] = v;
+      if (k.startsWith('padding') && !(v >= 0)) throw new Error(`${k}: must be >= 0 (got ${v})`);
+      if (LAYOUT_PROPS.includes(k)) {
+        t.props[k] = v;
+        t.layout();
+      } else if (FRAME_PROPS.includes(k)) t.props[k] = v;
       else (t as any)[k] = v;
       return true;
     },
@@ -128,7 +194,12 @@ export class MockText extends MockNode {
   }
   private relayout() {
     const size = this.sizeAt(0);
-    if (this.props.textAutoResize === 'WIDTH_AND_HEIGHT') this.width = Math.max(1, this._chars.length * size * 0.5);
+    const advance = size * 0.5 + (this.at('letterSpacing', 0)?.value ?? 0);
+    if (this.props.textAutoResize === 'WIDTH_AND_HEIGHT') this.width = Math.max(1, Math.max(...this._chars.split(/[\n\u2028]/).map((l) => l.length)) * advance);
+    if (this.props.textAutoResize === 'NONE') return;
+    const lines = this._chars.split(/[\n\u2028]/).reduce((s, l) => s + Math.max(1, Math.ceil((l.length * advance) / this.width - 1e-9)), 0);
+    this.height = lines * (this.at('lineHeight', 0)?.value ?? size * 1.2);
+    this.parent?.layout();
   }
   sizeAt(i: number): number {
     const r = [...this.ranges].reverse().find((c) => c.prop === 'fontSize' && c.start <= i && c.end > i);
@@ -139,7 +210,7 @@ export class MockText extends MockNode {
     if (this.api.failRange === prop) throw new Error(`${prop}: forced failure`);
     if (prop === 'fontName' && !this.api.isLoaded(value)) throw new Error(`unloaded font ${value.family} ${value.style}`);
     this.ranges.push({ prop, start, end, value });
-    if (prop === 'fontSize') this.relayout();
+    if (prop === 'fontSize' || prop === 'lineHeight' || prop === 'letterSpacing') this.relayout();
   }
   setRangeFontName(s: number, e: number, v: any) { this.range('fontName', s, e, v); }
   setRangeFontSize(s: number, e: number, v: any) { this.range('fontSize', s, e, v); }

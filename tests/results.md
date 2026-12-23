@@ -52,3 +52,11 @@ Match scores in Figma (Windows): typography 97.3%, card 93.1%, landing 96.3%. Te
 ## Images
 
 Image data is stored in the capture (`assets`) and imported as image fills. Visual check in Figma: done. `object-position` and `background-position` are not applied; other background sizes are approximated as "cover".
+
+## Auto layout, step 1 (2026-12-23)
+
+Optional, off by default. Rows and columns get fixed-size auto layout when that keeps every child within 0.5px of its place; otherwise the frame keeps exact positions. Not included: hug and fill, wrap, grid, uneven gaps.
+
+Built into the mocked Figma API from five real pages (Tailwind, Stripe, Wikipedia, MDN, GitHub): 3168 of 3877 parent frames, and 529 of 916 with two or more children in the flow. Largest shift from the exact import, over a whole page: 1.0px (3 layers on Wikipedia; 0.51px elsewhere). The mock estimates text widths, so real numbers will differ.
+
+Visual check in Figma: pending, manual. Use `fixtures/autolayout.html`, where each section says what to expect.

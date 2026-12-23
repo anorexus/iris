@@ -5,6 +5,7 @@
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
 import { fitText, pinLines } from './autofit';
+import { applyLayout } from './autolayout';
 import { fontKey, type FigmaFont } from './fonts';
 import { gradientPaint, shadowEffects } from './paints';
 
@@ -21,12 +22,16 @@ export type BuildOptions = {
   yieldFn?: () => Promise<void>;
   /** Adjust text that Figma lays out differently from the browser. */
   autoCorrect?: boolean;
+  /** Make rows and columns auto layout where that keeps every layer in place. */
+  autoLayout?: boolean;
 };
 
 export type BuildResult = {
   root: FrameNode;
   created: number;
   failed: number;
+  /** Frames turned into auto layout. */
+  autoLayouts: number;
   warnings: Warning[];
   durationMs: number;
 };
@@ -85,6 +90,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
   let done = 0;
   let created = 0;
   let failed = 0;
+  let autoLayouts = 0;
   /** Node being built; removed if building it throws partway. */
   let current: SceneNode | null = null;
 
@@ -414,7 +420,14 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     }
     await tick();
     if (node && ir.type === 'frame') {
-      for (const c of ir.children) await build(c, node as FrameNode, { x: ir.box.x, y: ir.box.y });
+      const f = node as FrameNode;
+      const children: Parameters<typeof applyLayout>[2] = [];
+      for (const c of ir.children) {
+        const child = await build(c, f, { x: ir.box.x, y: ir.box.y });
+        if (child) children.push({ ir: c, node: child as FrameNode | TextNode });
+      }
+      // After the children: their final size decides the layout. A missing child would leave a hole.
+      if (opts.autoLayout && children.length === ir.children.length && applyLayout(f, ir, children)) autoLayouts++;
     } else if (!node && ir.type === 'frame') {
       // Children of a failed frame are skipped, but still count towards progress.
       done += countNodes(ir) - 1;
@@ -431,5 +444,5 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
   root.name = `${capture.title || rootIr.name} · ${capture.viewport.width}px`;
   root.setPluginData('capture', JSON.stringify({ url: capture.url, capturedAt: capture.capturedAt, mode: capture.mode, viewport: capture.viewport }));
   opts.onProgress?.(total, total);
-  return { root, created, failed, warnings, durationMs: Date.now() - t0 };
+  return { root, created, failed, autoLayouts, warnings, durationMs: Date.now() - t0 };
 }

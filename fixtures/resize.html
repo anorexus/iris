@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Resize test</title><style>
+@font-face{font-family:"Inter Web";src:url(assets/inter-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Inter Web";src:url(assets/inter-700.woff2) format("woff2");font-weight:700}
+*,*::before,*::after{box-sizing:border-box;font-family:"Inter Web",sans-serif}
+body{margin:0;padding:24px;background:#f3f4f6;color:#111827;font-size:16px;line-height:24px}
+.demo-page{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+.demo-topbar{display:flex;justify-content:space-between;align-items:center;padding:12px 24px;background:#111827;color:#fff;border-radius:8px}
+.demo-tag{display:inline-flex;padding:4px 12px;background:#2563eb;border-radius:16px}
+.demo-columns{display:flex;align-items:flex-start;gap:24px}
+.demo-side{width:200px;padding:16px;background:#dbeafe;border-radius:8px}
+.demo-main{flex:1;padding:16px;background:#fff;border-radius:8px}
+.demo-main p{margin:0}
+.demo-tiles{display:flex;gap:16px}
+.demo-tile{flex:1;height:480px;background:#93c5fd;border-radius:8px}
+.demo-cta{display:flex;justify-content:center;align-items:center;padding:16px;background:#2563eb;color:#fff;border-radius:8px}
+</style></head><body>
+<div class="demo-page">
+<div class="demo-topbar"><strong>Brand</strong><div class="demo-tag">Get started</div></div>
+<div class="demo-columns"><div class="demo-side">Fixed at 200</div><div class="demo-main"><p>This paragraph fills the space that is left. Make the page frame narrower in Figma and the text should wrap onto more lines, this white box should grow taller, and everything below it should move down to make room.</p></div></div>
+<div class="demo-tiles"><div class="demo-tile"></div><div class="demo-tile"></div><div class="demo-tile"></div></div>
+<div class="demo-cta">Always centered</div>
+</div>
+</body></html>

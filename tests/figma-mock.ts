@@ -9,6 +9,26 @@ export type RangeCall = { prop: string; start: number; end: number; value: any }
 
 let nextId = 1;
 
+class MockTrack {
+  private t = 'FLEX';
+  private v?: number;
+  constructor(private owner: MockNode) {}
+  get type() {
+    return this.t;
+  }
+  set type(t: string) {
+    this.t = t;
+    this.owner.layout();
+  }
+  get value() {
+    return this.v;
+  }
+  set value(v: number | undefined) {
+    this.v = v;
+    this.owner.layout();
+  }
+}
+
 export class MockNode {
   id = `m${nextId++}`;
   type: string;
@@ -34,6 +54,216 @@ export class MockNode {
     this.positioning = v;
     this.parent?.layout();
   }
+  constraints = { horizontal: 'MIN', vertical: 'MIN' };
+  maxWidth: number | null = null;
+  private min = { Horizontal: null as number | null, Vertical: null as number | null };
+  get minWidth() {
+    return this.min.Horizontal;
+  }
+  set minWidth(v: number | null) {
+    this.min.Horizontal = v;
+    this.layout();
+  }
+  get minHeight() {
+    return this.min.Vertical;
+  }
+  set minHeight(v: number | null) {
+    this.min.Vertical = v;
+    this.layout();
+  }
+  // Grid container
+  columns: MockTrack[] = [];
+  rows: MockTrack[] = [];
+  // Grid child
+  cell = { row: 0, column: 0 };
+  private spans = { row: 1, column: 1 };
+  gridChildHorizontalAlign = 'AUTO';
+  gridChildVerticalAlign = 'AUTO';
+  private taken(row: number, column: number, except?: MockNode) {
+    return this.children.some((c) => c !== except && c.layoutPositioning === 'AUTO' &&
+      row >= c.cell.row && row < c.cell.row + c.spans.row && column >= c.cell.column && column < c.cell.column + c.spans.column);
+  }
+  /** Where Figma puts a layer that is simply appended: the first free cell, adding a row if none is. */
+  private autoPlace(c: MockNode) {
+    for (let r = 0; ; r++) {
+      if (r === this.rows.length) this.rows.push(new MockTrack(this));
+      for (let k = 0; k < this.columns.length; k++) {
+        if (this.taken(r, k, c)) continue;
+        c.cell = { row: r, column: k };
+        return;
+      }
+    }
+  }
+  enterGrid() {
+    this.columns = [new MockTrack(this), new MockTrack(this)];
+    this.rows = [new MockTrack(this)];
+    for (const c of this.children) this.autoPlace(c);
+  }
+  private setCount(tracks: MockTrack[], n: number, last: (c: MockNode) => number) {
+    if (this.children.some((c) => c.layoutPositioning === 'AUTO' && last(c) >= n)) throw new Error('grid: cannot remove an occupied track');
+    while (tracks.length < n) tracks.push(new MockTrack(this));
+    tracks.length = n;
+    this.layout();
+  }
+  get gridRowCount() {
+    return this.rows.length;
+  }
+  set gridRowCount(n: number) {
+    this.setCount(this.rows, n, (c) => c.cell.row + c.spans.row - 1);
+  }
+  get gridColumnCount() {
+    return this.columns.length;
+  }
+  set gridColumnCount(n: number) {
+    this.setCount(this.columns, n, (c) => c.cell.column + c.spans.column - 1);
+  }
+  get gridColumnSizes() {
+    return this.columns;
+  }
+  get gridRowSizes() {
+    return this.rows;
+  }
+  appendChildAt(c: MockNode, row: number, column: number) {
+    if (this.props.layoutMode !== 'GRID') throw new Error('appendChildAt: not a grid');
+    if (row >= this.rows.length || column >= this.columns.length) throw new Error('appendChildAt: out of bounds');
+    if (this.taken(row, column, c)) throw new Error('appendChildAt: cell is occupied');
+    this.adopt(c, this.children.length);
+    c.cell = { row, column };
+    this.layout();
+  }
+  private setSpan(key: 'row' | 'column', n: number) {
+    const was = this.spans[key];
+    this.spans[key] = n;
+    const { row, column } = this.cell;
+    for (let r = row; r < row + this.spans.row; r++) {
+      for (let k = column; k < column + this.spans.column; k++) {
+        if (r < this.parent!.rows.length && k < this.parent!.columns.length && !this.parent!.taken(r, k, this)) continue;
+        this.spans[key] = was;
+        throw new Error('grid span overlaps or leaves the grid');
+      }
+    }
+    this.parent!.layout();
+  }
+  set gridRowSpan(n: number) {
+    this.setSpan('row', n);
+  }
+  set gridColumnSpan(n: number) {
+    this.setSpan('column', n);
+  }
+  private layoutGrid(inset: (side: string) => number) {
+    const p = this.props;
+    const kids = this.children.filter((c) => c.layoutPositioning === 'AUTO');
+    const was = [this.width, this.height];
+    const tracks = (list: MockTrack[], key: 'row' | 'column', room: number, gap: number, content: (c: MockNode) => number) => {
+      const sizes = list.map((t, i) => (t.type === 'FIXED' ? t.value ?? 0
+        : t.type === 'HUG' ? Math.max(0, ...kids.filter((c) => c.cell[key] === i && c.spans[key] === 1).map(content)) : 0));
+      const flex = list.reduce((t, k) => t + (k.type === 'FLEX' ? k.value ?? 1 : 0), 0);
+      const free = Math.max(0, room - sizes.reduce((a, b) => a + b, 0) - gap * (list.length - 1));
+      return list.map((t, i) => (t.type === 'FLEX' ? (free * (t.value ?? 1)) / flex : sizes[i]));
+    };
+    const place = (sizes: number[], gap: number, from: number, n: number) => ({
+      at: sizes.slice(0, from).reduce((a, b) => a + b + gap, 0), size: sizes.slice(from, from + n).reduce((a, b) => a + b, gap * (n - 1)),
+    });
+    const [cg, rg] = [p.gridColumnGap ?? 0, p.gridRowGap ?? 0];
+    const [l, r, t, b] = ['Left', 'Right', 'Top', 'Bottom'].map(inset);
+    const cols = tracks(this.columns, 'column', this.width - l - r, cg, (c) => c.width);
+    const factor = (a: string) => (a === 'CENTER' ? 0.5 : a === 'MAX' ? 1 : 0);
+    for (const c of kids) if (c.fill.Horizontal) c.stretch('Horizontal', Math.max(0.01, place(cols, cg, c.cell.column, c.spans.column).size));
+    const hugs = p.gridHugHeight;
+    if (hugs && this.rows.some((k) => k.type === 'FLEX')) throw new Error('grid: FLEX rows in a HUG frame');
+    const rows = tracks(this.rows, 'row', this.height - t - b, rg, (c) => c.height);
+    if (hugs) this.height = t + b + rows.reduce((x, y) => x + y, rg * (rows.length - 1));
+    for (const c of kids) {
+      const h = place(cols, cg, c.cell.column, c.spans.column);
+      const v = place(rows, rg, c.cell.row, c.spans.row);
+      c.pos = { x: l + h.at + (h.size - c.width) * factor(c.gridChildHorizontalAlign), y: t + v.at + (v.size - c.height) * factor(c.gridChildVerticalAlign) };
+    }
+    if ((was[0] !== this.width || was[1] !== this.height) && !this.stretching) this.parent?.layout();
+  }
+  /** Lines of a wrapped row, broken where the next item does not fit. */
+  private layoutLines(inset: (side: string) => number) {
+    const p = this.props;
+    const kids = this.children.filter((c) => c.layoutPositioning === 'AUTO');
+    const was = this.height;
+    const [l, r, t, b] = ['Left', 'Right', 'Top', 'Bottom'].map(inset);
+    const room = this.width - l - r;
+    const gap = p.itemSpacing ?? 0;
+    const lines: MockNode[][] = [[]];
+    let used = 0;
+    for (const k of kids) {
+      const line = lines[lines.length - 1];
+      if (line.length && used + gap + k.width > room + 0.001) {
+        lines.push([k]);
+        used = k.width;
+      } else {
+        used += (line.length ? gap : 0) + k.width;
+        line.push(k);
+      }
+    }
+    const factor = (a: string) => (a === 'CENTER' ? 0.5 : a === 'MAX' ? 1 : 0);
+    let y = t;
+    for (const line of lines) {
+      const h = Math.max(...line.map((k) => k.height));
+      let x = l + (room - line.reduce((a, k) => a + k.width, gap * (line.length - 1))) * factor(p.primaryAxisAlignItems);
+      for (const k of line) {
+        k.pos = { x, y: y + (h - k.height) * factor(p.counterAxisAlignItems) };
+        x += k.width + gap;
+      }
+      y += h + (p.counterAxisSpacing ?? gap);
+    }
+    if (p.counterAxisSizingMode !== 'FIXED') this.height = Math.max(y - (p.counterAxisSpacing ?? gap) + b, this.min.Vertical ?? 0);
+    if (was !== this.height && !this.stretching) this.parent?.layout();
+  }
+  fill = { Horizontal: false, Vertical: false };
+  stretching = false;
+  /** Sized by the parent's auto layout. */
+  stretch(axis: 'Horizontal' | 'Vertical', v: number) {
+    this.stretching = true;
+    if (axis === 'Horizontal') this.width = Math.min(v, this.maxWidth ?? Infinity);
+    else this.height = v;
+    if (this.type === 'TEXT') (this as unknown as MockText).relayout();
+    this.layout();
+    this.stretching = false;
+  }
+  private sizing(axis: 'Horizontal' | 'Vertical') {
+    if (this.fill[axis]) return 'FILL';
+    if (this.type === 'TEXT') {
+      const mode = this.props.textAutoResize;
+      return mode === 'WIDTH_AND_HEIGHT' || (mode === 'HEIGHT' && axis === 'Vertical') ? 'HUG' : 'FIXED';
+    }
+    if ((this.props.layoutMode ?? 'NONE') === 'NONE') return 'FIXED';
+    if (this.props.layoutMode === 'GRID') return axis === 'Vertical' && this.props.gridHugHeight ? 'HUG' : 'FIXED';
+    const primary = (this.props.layoutMode === 'HORIZONTAL') === (axis === 'Horizontal');
+    return (primary ? this.props.primaryAxisSizingMode : this.props.counterAxisSizingMode) === 'FIXED' ? 'FIXED' : 'HUG';
+  }
+  private setSizing(axis: 'Horizontal' | 'Vertical', v: string) {
+    const auto = (this.props.layoutMode ?? 'NONE') !== 'NONE';
+    if (v === 'FILL' && !this.inFlow) throw new Error(`layoutSizing${axis}: FILL needs an auto layout parent`);
+    if (v === 'HUG' && !auto && this.type !== 'TEXT') throw new Error(`layoutSizing${axis}: HUG needs auto layout or text`);
+    this.fill[axis] = v === 'FILL';
+    if (auto) {
+      const primary = (this.props.layoutMode === 'HORIZONTAL') === (axis === 'Horizontal');
+      if (this.props.layoutMode === 'GRID') {
+        if (axis === 'Vertical') this.props.gridHugHeight = v === 'HUG';
+      } else this.props[primary ? 'primaryAxisSizingMode' : 'counterAxisSizingMode'] = v === 'HUG' ? 'AUTO' : 'FIXED';
+      this.layout();
+    }
+    // A parent cannot hug a child that fills it.
+    if (v === 'FILL' && this.parent!.sizing(axis) === 'HUG') this.parent!.setSizing(axis, 'FIXED');
+    this.parent?.layout();
+  }
+  get layoutSizingHorizontal() {
+    return this.sizing('Horizontal');
+  }
+  set layoutSizingHorizontal(v: string) {
+    this.setSizing('Horizontal', v);
+  }
+  get layoutSizingVertical() {
+    return this.sizing('Vertical');
+  }
+  set layoutSizingVertical(v: string) {
+    this.setSizing('Vertical', v);
+  }
   private get inFlow() {
     return !!this.parent && (this.parent.props.layoutMode ?? 'NONE') !== 'NONE' && this.layoutPositioning === 'AUTO';
   }
@@ -57,17 +287,31 @@ export class MockNode {
     const kids = this.children.filter((c) => c.layoutPositioning === 'AUTO');
     const stroke = (side: string) => (p.strokesIncludedInLayout && p.strokes?.length ? p[`stroke${side}Weight`] ?? 1 : 0);
     const inset = (side: string) => (p[`padding${side}`] ?? 0) + stroke(side);
+    if (p.layoutMode === 'GRID') return this.layoutGrid(inset);
+    if (p.layoutWrap === 'WRAP') return this.layoutLines(inset);
     const [s, e, S, E] = row ? ['Left', 'Right', 'Top', 'Bottom'].map(inset) : ['Top', 'Bottom', 'Left', 'Right'].map(inset);
     const main = (n: MockNode) => (row ? n.width : n.height);
     const cross = (n: MockNode) => (row ? n.height : n.width);
-    const sum = kids.reduce((t, k) => t + main(k), 0);
+    const total = () => kids.reduce((t, k) => t + main(k), 0);
     let gap = p.itemSpacing ?? 0;
     const setMain = (v: number) => (row ? (this.width = v) : (this.height = v));
     const setCross = (v: number) => (row ? (this.height = v) : (this.width = v));
+    const was = [this.width, this.height];
+    const [fillMain, fillCross] = row ? (['Horizontal', 'Vertical'] as const) : (['Vertical', 'Horizontal'] as const);
+    // Children in the flow that fill: equal shares along the axis, the whole room across it.
+    const growing = kids.filter((k) => k.fill[fillMain]);
+    if (growing.length) {
+      const rest = kids.filter((k) => !k.fill[fillMain]).reduce((t, k) => t + main(k), 0);
+      const share = Math.max(0.01, (main(this) - s - e - (p.itemSpacing ?? 0) * (kids.length - 1) - rest) / growing.length);
+      for (const k of growing) k.stretch(fillMain, share);
+    }
+    for (const k of kids) if (k.fill[fillCross]) k.stretch(fillCross, Math.max(0.01, cross(this) - S - E));
+    const sum = total();
     if (p.primaryAxisSizingMode !== 'FIXED') setMain(s + e + sum + gap * Math.max(0, kids.length - 1));
     if (p.counterAxisSizingMode !== 'FIXED') setCross(S + E + Math.max(0, ...kids.map(cross)));
-    setMain(Math.max(main(this), s + e));
-    setCross(Math.max(cross(this), S + E));
+    const [minMain, minCross] = row ? [this.min.Horizontal, this.min.Vertical] : [this.min.Vertical, this.min.Horizontal];
+    setMain(Math.max(main(this), s + e, minMain ?? 0));
+    setCross(Math.max(cross(this), S + E, minCross ?? 0));
     const align = p.primaryAxisAlignItems ?? 'MIN';
     if (align === 'SPACE_BETWEEN') gap = kids.length > 1 ? Math.max(0, (main(this) - s - e - sum) / (kids.length - 1)) : 0;
     const used = sum + gap * Math.max(0, kids.length - 1);
@@ -79,6 +323,7 @@ export class MockNode {
       k.pos = row ? { x: at, y: c } : { x: c, y: at };
       at += main(k) + gap;
     }
+    if ((was[0] !== this.width || was[1] !== this.height) && !this.stretching) this.parent?.layout();
   }
   set relativeTransform(m: number[][]) {
     const [[a, c, x], [b, d, y]] = m;
@@ -100,10 +345,30 @@ export class MockNode {
   }
   appendChild(c: MockNode) {
     if (this.type !== 'FRAME') throw new Error('appendChild on non-frame');
-    if (c.parent) c.parent.children = c.parent.children.filter((x) => x !== c);
-    c.parent = this;
-    this.children.push(c);
+    this.adopt(c, this.children.length);
+    if (this.props.layoutMode === 'GRID') this.autoPlace(c);
     this.layout();
+  }
+  insertChild(i: number, c: MockNode) {
+    if (c.parent === this) throw new Error('insertChild: moving within a frame is not modelled');
+    this.adopt(c, i);
+    this.layout();
+  }
+  private adopt(c: MockNode, i: number) {
+    if (c.parent && c.parent !== this) {
+      // Leaving a frame ends whatever its auto layout decided.
+      c.fill = { Horizontal: false, Vertical: false };
+      c.positioning = 'AUTO';
+      c.spans = { row: 1, column: 1 };
+    }
+    if (c.parent) {
+      const from = c.parent;
+      from.children = from.children.filter((x) => x !== c);
+      if (from === this) i = this.children.length;
+      else from.layout();
+    }
+    c.parent = this;
+    this.children.splice(i, 0, c);
   }
   remove() {
     this.removed = true;
@@ -127,7 +392,8 @@ export class MockNode {
 const FRAME_PROPS = ['fills', 'strokes', 'strokeAlign', 'strokeTopWeight', 'strokeRightWeight', 'strokeBottomWeight', 'strokeLeftWeight',
   'dashPattern', 'topLeftRadius', 'topRightRadius', 'bottomRightRadius', 'bottomLeftRadius', 'clipsContent', 'effects'];
 const LAYOUT_PROPS = ['layoutMode', 'primaryAxisSizingMode', 'counterAxisSizingMode', 'strokesIncludedInLayout', 'paddingTop', 'paddingRight',
-  'paddingBottom', 'paddingLeft', 'itemSpacing', 'primaryAxisAlignItems', 'counterAxisAlignItems'];
+  'paddingBottom', 'paddingLeft', 'itemSpacing', 'primaryAxisAlignItems', 'counterAxisAlignItems', 'layoutWrap', 'counterAxisSpacing',
+  'gridRowGap', 'gridColumnGap'];
 
 function checkPaints(paints: any[]) {
   for (const p of paints) {
@@ -158,6 +424,9 @@ function frame(api: MockFigma): any {
       if (k === 'effects') checkSpread(t, v);
       if (k.startsWith('padding') && !(v >= 0)) throw new Error(`${k}: must be >= 0 (got ${v})`);
       if (LAYOUT_PROPS.includes(k)) {
+        if (k === 'layoutWrap' && !['HORIZONTAL', 'VERTICAL'].includes(t.props.layoutMode)) throw new Error('layoutWrap: needs a row or column');
+        if (k === 'layoutMode') t.props.layoutWrap = 'NO_WRAP';
+        if (k === 'layoutMode' && v === 'GRID' && t.props.layoutMode !== 'GRID') t.enterGrid();
         t.props[k] = v;
         t.layout();
       } else if (FRAME_PROPS.includes(k)) t.props[k] = v;
@@ -192,14 +461,14 @@ export class MockText extends MockNode {
     this.props.textAutoResize = v;
     this.relayout();
   }
-  private relayout() {
+  relayout() {
     const size = this.sizeAt(0);
     const advance = size * 0.5 + (this.at('letterSpacing', 0)?.value ?? 0);
     if (this.props.textAutoResize === 'WIDTH_AND_HEIGHT') this.width = Math.max(1, Math.max(...this._chars.split(/[\n\u2028]/).map((l) => l.length)) * advance);
     if (this.props.textAutoResize === 'NONE') return;
     const lines = this._chars.split(/[\n\u2028]/).reduce((s, l) => s + Math.max(1, Math.ceil((l.length * advance) / this.width - 1e-9)), 0);
     this.height = lines * (this.at('lineHeight', 0)?.value ?? size * 1.2);
-    this.parent?.layout();
+    if (!this.stretching) this.parent?.layout();
   }
   sizeAt(i: number): number {
     const r = [...this.ranges].reverse().find((c) => c.prop === 'fontSize' && c.start <= i && c.end > i);

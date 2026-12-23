@@ -107,6 +107,13 @@ export type LayoutHints = {
   gap?: [number, number];
   /** [top, right, bottom, left] */
   padding: [number, number, number, number];
+  /** flex-grow, when above 0. */
+  flexGrow?: number;
+  /** Used track sizes in px of a grid. */
+  gridColumns?: number[];
+  gridRows?: number[];
+  /** max-width in px, when set in px. */
+  maxWidth?: number;
   position: string;
 };
 

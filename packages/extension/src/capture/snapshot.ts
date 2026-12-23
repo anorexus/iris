@@ -13,6 +13,7 @@ export const STYLE_PROPS = [
   'transform', 'transform-origin', 'mix-blend-mode', 'backdrop-filter', 'filter', 'clip-path',
   'mask-image', '-webkit-mask-image', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items',
   'row-gap', 'column-gap', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'object-fit',
+  'flex-grow', 'max-width', 'grid-template-columns', 'grid-template-rows',
 ] as const;
 
 export type StyleProp = (typeof STYLE_PROPS)[number];

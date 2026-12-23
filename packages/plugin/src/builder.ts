@@ -5,7 +5,7 @@
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
 import { fitText, pinLines } from './autofit';
-import { applyLayout } from './autolayout';
+import { applyLayout, shrinks } from './autolayout';
 import { fontKey, type FigmaFont } from './fonts';
 import { gradientPaint, shadowEffects } from './paints';
 
@@ -22,7 +22,7 @@ export type BuildOptions = {
   yieldFn?: () => Promise<void>;
   /** Adjust text that Figma lays out differently from the browser. */
   autoCorrect?: boolean;
-  /** Make rows and columns auto layout where that keeps every layer in place. */
+  /** Use auto layout, and let text wrap to its frame, where that keeps every layer in place. */
   autoLayout?: boolean;
 };
 
@@ -319,32 +319,46 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     return lh || ir.runs[0].lineHeight;
   }
 
-  function makeText(ir: IRText, parent: FrameNode | null, parentAbs: { x: number; y: number }): TextNode {
+  /** Content width of a block that holds only this text, so the text can wrap to it. */
+  function wrapWidth(ir: IRText, box: IRFrame | null, grandparent: IRFrame | null): number | null {
+    if (!opts.autoLayout || !box || box.children.length !== 1 || shrinks(box, grandparent)) return null;
+    const { display, padding } = box.layoutHints;
+    if (!/^(block|list-item|table-cell|flow-root)$/.test(display)) return null;
+    const left = box.box.x + box.borders.left.width + padding[3];
+    const width = box.box.x + box.box.width - box.borders.right.width - padding[1] - left;
+    return ir.box.x >= left - 0.1 && ir.box.x + ir.box.width <= left + width + 0.1 ? width : null;
+  }
+
+  function makeText(ir: IRText, parent: FrameNode | null, parentAbs: { x: number; y: number }, box: IRFrame | null, grandparent: IRFrame | null): TextNode {
     const t = api.createText();
     current = t;
     parent?.appendChild(t);
     t.fontName = figmaFont(ir.runs[0].font);
     const pinned = opts.autoCorrect ? pinLines(ir) : null;
-    t.characters = pinned ?? ir.characters;
-    for (const r of ir.runs) {
-      if (r.end <= r.start) continue;
-      t.setRangeFontName(r.start, r.end, figmaFont(r.font));
-      t.setRangeFontSize(r.start, r.end, r.fontSize);
-      t.setRangeLineHeight(r.start, r.end, { unit: 'PIXELS', value: r.lineHeight });
-      t.setRangeLetterSpacing(r.start, r.end, { unit: 'PIXELS', value: r.letterSpacing });
-      t.setRangeFills(r.start, r.end, [solid(r.color)]);
-      t.setRangeTextDecoration(r.start, r.end, r.decoration);
-      if (r.href) {
-        if (!LINKABLE.test(r.href)) warn('link-skipped', `Link "${r.href}" is not a web URL; kept as plain text`, ir, 'info');
-        else {
-          try {
-            t.setRangeHyperlink(r.start, r.end, { type: 'URL', value: r.href });
-          } catch {
-            warn('link-skipped', `Figma rejected link "${r.href}"; kept as plain text`, ir, 'info');
+    const write = (characters: string) => {
+      t.characters = characters;
+      for (const r of ir.runs) {
+        if (r.end <= r.start) continue;
+        t.setRangeFontName(r.start, r.end, figmaFont(r.font));
+        t.setRangeFontSize(r.start, r.end, r.fontSize);
+        t.setRangeLineHeight(r.start, r.end, { unit: 'PIXELS', value: r.lineHeight });
+        t.setRangeLetterSpacing(r.start, r.end, { unit: 'PIXELS', value: r.letterSpacing });
+        t.setRangeFills(r.start, r.end, [solid(r.color)]);
+        t.setRangeTextDecoration(r.start, r.end, r.decoration);
+        if (r.href) {
+          if (!LINKABLE.test(r.href)) warn('link-skipped', `Link "${r.href}" is not a web URL; kept as plain text`, ir, 'info');
+          else {
+            try {
+              t.setRangeHyperlink(r.start, r.end, { type: 'URL', value: r.href });
+            } catch {
+              warn('link-skipped', `Figma rejected link "${r.href}"; kept as plain text`, ir, 'info');
+            }
           }
         }
       }
-    }
+    };
+    const wrap = wrapWidth(ir, box, grandparent);
+    write(wrap === null && pinned !== null ? pinned : ir.characters);
     t.textAlignHorizontal = ir.align;
     t.textAlignVertical = 'TOP';
     t.name = ir.name;
@@ -354,6 +368,20 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     // Width: browser line boxes. A single line grows freely (never wraps); several lines use the
     // captured width so Figma wraps at the same width. Phase 3 corrects any line that still differs.
     const first = ir.lines[0];
+    const lh = lineHeightAt(ir, first.start, first.end);
+    const top = first.y - (lh - first.height) / 2 - parentAbs.y;
+    if (wrap !== null) {
+      t.resize(minSize(wrap), minSize(ir.box.height));
+      t.textAutoResize = 'HEIGHT';
+      const want = ir.lines.reduce((s, l) => s + lineHeightAt(ir, l.start, l.end), 0);
+      if (Math.abs(t.height - want) < lh / 2) {
+        t.x = box!.box.x + box!.borders.left.width + box!.layoutHints.padding[3] - parentAbs.x;
+        t.y = top;
+        tag(t, ir);
+        return t;
+      }
+      if (pinned !== null) write(pinned);
+    }
     const singleLine = ir.lines.length === 1 && !ir.characters.includes('\n');
     if ((singleLine || pinned !== null) && ir.align !== 'JUSTIFIED') {
       t.textAutoResize = 'WIDTH_AND_HEIGHT';
@@ -367,8 +395,7 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     }
     // Vertical: Figma centres glyphs in each line's line-height, like CSS half-leading, so the node
     // top is the first line box top: content top minus half the leading.
-    const lh = lineHeightAt(ir, first.start, first.end);
-    t.y = first.y - (lh - first.height) / 2 - parentAbs.y;
+    t.y = top;
     if (opts.autoCorrect && !fitText(t, ir)) warn('text-wrap', 'Text still lays out differently from the browser (check the font)', ir);
     tag(t, ir);
     return t;
@@ -395,14 +422,14 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     ];
   }
 
-  async function build(input: IRNode, parent: FrameNode | null, parentAbs: { x: number; y: number }): Promise<SceneNode | null> {
+  async function build(input: IRNode, parent: FrameNode | null, parentAbs: { x: number; y: number }, parentIr: IRFrame | null = null, grandparent: IRFrame | null = null): Promise<SceneNode | null> {
     const ir = unscale(input);
     let node: SceneNode | null = null;
     current = null;
     try {
       // Each node is appended to its parent right after creation, so x/y are parent-relative.
       if (ir.type === 'frame') node = makeFrame(ir, parent, parentAbs);
-      else if (ir.type === 'text') node = makeText(ir, parent, parentAbs);
+      else if (ir.type === 'text') node = makeText(ir, parent, parentAbs, parentIr, grandparent);
       else if (ir.type === 'image') node = makeImage(ir, parent, parentAbs);
       else node = makeSvg(ir, parent, parentAbs);
       if (ir.type !== 'text') applyLook(node as FrameNode, ir, parentAbs);
@@ -421,13 +448,13 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     await tick();
     if (node && ir.type === 'frame') {
       const f = node as FrameNode;
-      const children: Parameters<typeof applyLayout>[2] = [];
+      const children: Parameters<typeof applyLayout>[3] = [];
       for (const c of ir.children) {
-        const child = await build(c, f, { x: ir.box.x, y: ir.box.y });
+        const child = await build(c, f, { x: ir.box.x, y: ir.box.y }, ir, parentIr);
         if (child) children.push({ ir: c, node: child as FrameNode | TextNode });
       }
       // After the children: their final size decides the layout. A missing child would leave a hole.
-      if (opts.autoLayout && children.length === ir.children.length && applyLayout(f, ir, children)) autoLayouts++;
+      if (opts.autoLayout && children.length === ir.children.length && applyLayout(() => api.createFrame(), f, ir, children, parentIr)) autoLayouts++;
     } else if (!node && ir.type === 'frame') {
       // Children of a failed frame are skipped, but still count towards progress.
       done += countNodes(ir) - 1;

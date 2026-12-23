@@ -60,3 +60,19 @@ Optional, off by default. Rows and columns get fixed-size auto layout when that 
 Built into the mocked Figma API from five real pages (Tailwind, Stripe, Wikipedia, MDN, GitHub): 3168 of 3877 parent frames, and 529 of 916 with two or more children in the flow. Largest shift from the exact import, over a whole page: 1.0px (3 layers on Wikipedia; 0.51px elsewhere). The mock estimates text widths, so real numbers will differ.
 
 Visual check in Figma: pending, manual. Use `fixtures/autolayout.html`, where each section says what to expect.
+
+## Auto layout, step 2: hug and fill (2026-12-23)
+
+Captures now record `flex-grow` and px `max-width`. Frames hug their content and children fill their frame where the captured sizes come out the same; the rest stay fixed. Text alone in a block wraps to its frame when it takes the same height that way, instead of keeping the browser's line breaks.
+
+Same five pages, mocked: of 4245 layers inside auto layout, 1832 fill and 1186 hug horizontally. Largest frame shift over a whole page: 0.51px.
+
+Visual check in Figma: pending, manual. Use `fixtures/resize.html`.
+
+## Auto layout, step 3: wrap, grid, uneven gaps (2026-12-23)
+
+Figma check of step 1 found that a button should hug with a minimum size; it does now. Frames taller than their content also hug, with their height as the minimum. Wrapped rows, CSS grids (from the captured track sizes) and unevenly spaced rows and columns are built. Uneven gaps add frames named `stack` or `row` around evenly spaced layers.
+
+Same five pages, captured again and mocked: 608 of 853 frames with two or more children in the flow have auto layout. Largest frame shift over a whole page: 0.51px. Still exact positions: overlaps, mixed alignment, more than four levels of uneven gaps, grid items that overlap.
+
+Visual check of steps 2 and 3 in Figma: pending, manual. Use `fixtures/autolayout.html` and `fixtures/resize.html`.

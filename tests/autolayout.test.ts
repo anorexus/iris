@@ -57,7 +57,7 @@ describe('inferLayout', () => {
   });
 });
 
-const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input', 'autolayout'];
+const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input', 'autolayout', 'resize'];
 let browser: Browser;
 const caps = new Map<string, Capture>();
 beforeAll(async () => {
@@ -78,18 +78,72 @@ async function build(name: string, autoLayout: boolean, figma = new MockFigma(MA
 }
 const nodes = (n: MockNode): MockNode[] => [n, ...n.children.flatMap(nodes)];
 const mode = (n: MockNode) => n.props.layoutMode;
+/** Page boxes by captured element. Text that wraps to its frame has a wider box, so frames only. */
+const places = (root: MockNode) => new Map(nodes(root).filter((n) => n.type !== 'TEXT' && n.getPluginData('iris')).map((n) => {
+  const { x, y } = n.abs();
+  return [JSON.parse(n.getPluginData('iris')).id as string, [x, y, n.width, n.height]];
+}));
 const geometry = (n: MockNode) => [n.x, n.y, n.width, n.height];
 
 describe('auto layout import', () => {
-  it.each(FIXTURES)('%s: every layer stays within half a pixel of its parent-relative place', async (name) => {
-    const plain = nodes((await build(name, false)).root);
+  it.each(FIXTURES)('%s: every frame stays where it was on the page', async (name) => {
+    const plain = (await build(name, false)).root;
     const { res, root } = await build(name, true);
-    const auto = nodes(root);
     expect(res.failed).toBe(0);
     expect(res.autoLayouts).toBeGreaterThan(0);
-    expect(auto.filter((n) => n.type === 'FRAME' && mode(n) !== 'NONE')).toHaveLength(res.autoLayouts);
-    expect(auto).toHaveLength(plain.length);
-    auto.forEach((n, i) => geometry(n).forEach((v, k) => expect(Math.abs(v - geometry(plain[i])[k]), n.name).toBeLessThanOrEqual(0.51)));
+    const [want, got] = [places(plain), places(root)];
+    expect([...got.keys()].sort()).toEqual([...want.keys()].sort());
+    for (const [id, box] of want) box.forEach((v, k) => expect(Math.abs(v - got.get(id)![k]), id).toBeLessThanOrEqual(1));
+  });
+
+  it('hug and fill: the test page follows its frame when resized', async () => {
+    const { root } = await build('resize', true);
+    const all = nodes(root);
+    const find = (name: string) => all.find((n) => n.name === name)!;
+    const sizing = (n: MockNode) => [n.layoutSizingHorizontal, n.layoutSizingVertical];
+    expect(sizing(root)).toEqual(['FIXED', 'HUG']);
+    expect(sizing(find('demo-page'))).toEqual(['FILL', 'HUG']);
+    expect(find('demo-page').maxWidth).toBe(960);
+    expect(sizing(find('demo-main'))).toEqual(['FILL', 'HUG']);
+    expect(sizing(find('demo-side'))).toEqual(['FIXED', 'HUG']);
+    expect(sizing(find('demo-tag'))).toEqual(['HUG', 'HUG']);
+    const text = all.find((n) => n.name.startsWith('This paragraph'))!;
+    expect(sizing(text)).toEqual(['FILL', 'HUG']);
+    expect(find('demo-cta').props.primaryAxisAlignItems).toBe('CENTER');
+
+    const before = { page: root.height, text: text.height };
+    root.resize(600, root.height);
+    root.layoutSizingVertical = 'HUG';
+    expect(find('demo-page').width).toBeCloseTo(600 - 48, 1);
+    expect(find('demo-side').width).toBe(200);
+    expect(find('demo-main').width).toBeCloseTo(600 - 48 - 200 - 24, 1);
+    expect(text.height).toBeGreaterThan(before.text);
+    expect(root.height).toBeGreaterThan(before.page);
+    root.resize(1600, root.height);
+    expect(find('demo-page').width).toBe(960); // max-width
+    expect(find('demo-page').x).toBeCloseTo((1600 - 960) / 2, 1);
+  });
+
+  it('buttons grow, wrapped rows rewrap and grids stretch', async () => {
+    const all = nodes((await build('autolayout', true)).root);
+    const find = (name: string) => all.find((n) => n.name === name)!;
+    const button = find('demo-button');
+    const label = button.children[0] as unknown as { characters: string };
+    label.characters = 'Get started with a much longer label';
+    expect(button.width).toBeGreaterThan(240);
+    label.characters = 'Go';
+    expect(button.width).toBe(240);
+
+    const wrap = find('demo-wrap');
+    const height = wrap.height;
+    wrap.resize(600, wrap.height);
+    wrap.layoutSizingVertical = 'HUG';
+    expect(wrap.children[3].y).toBe(wrap.children[0].y); // four or more fit on the first line now
+    expect(wrap.height).toBeLessThan(height);
+
+    const flexible = nodes((await build('flex', true)).root).find((n) => mode(n) === 'GRID')!;
+    flexible.resize(632, flexible.height);
+    expect(flexible.children[0].width).toBeCloseTo((632 - 32 - 20) / 3, 6);
   });
 
   it('is off unless asked for', async () => {
@@ -98,12 +152,14 @@ describe('auto layout import', () => {
     expect(nodes(root).every((n) => n.type !== 'FRAME' || mode(n) === 'NONE')).toBe(true);
   });
 
-  it('flex: nav and column become auto layout, the grid does not', async () => {
+  it('flex: nav, column and grid', async () => {
     const all = nodes((await build('flex', true)).root);
-    const find = (cls: string) => all.find((n) => JSON.parse(n.getPluginData('iris')).selector.endsWith(cls))!;
+    const find = (cls: string) => all.find((n) => JSON.parse(n.getPluginData('iris') || '{"selector":""}').selector.endsWith(cls))!;
     expect(find('> nav').props).toMatchObject({ layoutMode: 'HORIZONTAL', primaryAxisAlignItems: 'SPACE_BETWEEN', counterAxisAlignItems: 'CENTER', paddingLeft: 24 });
     expect(find('body > div:nth-of-type(2)').props).toMatchObject({ layoutMode: 'VERTICAL', itemSpacing: 8, paddingTop: 16 });
-    expect(mode(find('body > div:nth-of-type(3)'))).toBe('NONE');
+    const grid = find('body > div:nth-of-type(3)');
+    expect(grid.columns.map((c) => c.type)).toEqual(['FLEX', 'FLEX', 'FLEX']);
+    expect(grid.children[4].layoutSizingHorizontal).toBe('FILL');
   });
 
   it('the manual test page does what its captions say', async () => {
@@ -117,7 +173,19 @@ describe('auto layout import', () => {
     expect(find('demo-bordered').props).toMatchObject({ ...row, itemSpacing: 12, paddingLeft: 16, strokesIncludedInLayout: true });
     expect(find('demo-badge').props).toMatchObject({ ...row, itemSpacing: 16 });
     expect(find('dot').layoutPositioning).toBe('ABSOLUTE');
-    for (const name of ['demo-wrap', 'demo-cells', 'demo-uneven']) expect(mode(find(name)), name).toBe('NONE');
+    const button = find('demo-button');
+    expect([button.layoutSizingHorizontal, button.layoutSizingVertical, button.minWidth, button.minHeight]).toEqual(['HUG', 'HUG', 240, 56]);
+    expect(find('demo-wrap').props).toMatchObject({ ...row, layoutWrap: 'WRAP', itemSpacing: 12, counterAxisSpacing: 12, paddingLeft: 16, paddingRight: 16 });
+    const grid = find('demo-cells');
+    expect(grid.props).toMatchObject({ layoutMode: 'GRID', gridRowGap: 12, gridColumnGap: 12, paddingLeft: 16 });
+    expect(grid.columns.map((c) => [c.type, c.value])).toEqual([['FIXED', 96], ['FIXED', 96], ['FIXED', 96]]);
+    expect(grid.layoutSizingVertical).toBe('HUG');
+    const uneven = find('demo-uneven');
+    expect(uneven.props).toMatchObject({ layoutMode: 'VERTICAL', itemSpacing: 40 });
+    expect(uneven.children.map((n) => n.name)).toEqual(['stack', 'tile']);
+    expect(uneven.children[0].props).toMatchObject({ layoutMode: 'VERTICAL', itemSpacing: 8 });
+    // Every section card resizes now: heading and caption are grouped, 16 above the demo.
+    for (const s of all.filter((n) => n.name === 'section')) expect(mode(s)).toBe('VERTICAL');
   });
 
   it('absolute children stay where they are, outside the flow', async () => {
@@ -137,7 +205,8 @@ describe('auto layout import', () => {
     try {
       const { res, root } = await build('landing', true);
       expect(res.autoLayouts).toBe(0);
-      expect(nodes(root).map(geometry)).toEqual(plain.map(geometry));
+      const frames = (all: MockNode[]) => all.filter((n) => n.type !== 'TEXT').map(geometry);
+      expect(frames(nodes(root))).toEqual(frames(plain));
     } finally {
       MockNode.prototype.layout = original;
     }

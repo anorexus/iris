@@ -752,6 +752,10 @@
         "flexDirection": {
           "type": "string"
         },
+        "flexGrow": {
+          "description": "flex-grow, when above 0.",
+          "type": "number"
+        },
         "flexWrap": {
           "type": "string"
         },
@@ -764,8 +768,25 @@
           "minItems": 2,
           "type": "array"
         },
+        "gridColumns": {
+          "description": "Used track sizes in px of a grid.",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "gridRows": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
         "justifyContent": {
           "type": "string"
+        },
+        "maxWidth": {
+          "description": "max-width in px, when set in px.",
+          "type": "number"
         },
         "padding": {
           "description": "[top, right, bottom, left]",

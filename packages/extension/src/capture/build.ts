@@ -338,9 +338,12 @@ export function buildTree(input: BuildInput): BuildOutput {
         display,
         padding: [px(st['padding-top']) || 0, px(st['padding-right']) || 0, px(st['padding-bottom']) || 0, px(st['padding-left']) || 0],
         position: st.position || 'static',
+        ...(parseFloat(st['flex-grow']) > 0 ? { flexGrow: parseFloat(st['flex-grow']) } : {}),
+        ...(/^[\d.]+px$/.test(st['max-width']) ? { maxWidth: parseFloat(st['max-width']) } : {}),
         ...(isFlex || /grid/.test(display)
           ? { gap: [gapNum(st['row-gap']), gapNum(st['column-gap'])] as [number, number] }
           : {}),
+        ...(/grid/.test(display) ? tracks(st) : {}),
         ...(isFlex
           ? { flexDirection: st['flex-direction'], flexWrap: st['flex-wrap'], justifyContent: st['justify-content'], alignItems: st['align-items'] }
           : {}),
@@ -352,6 +355,14 @@ export function buildTree(input: BuildInput): BuildOutput {
     if (blend && blend !== 'normal') frame.blendMode = blend;
     if (Number.isNaN(frame.opacity)) frame.opacity = 1;
     return frame;
+  }
+
+  /** Computed grid templates list the used size of every track, in px. */
+  function tracks(st: Style): Pick<IRFrame['layoutHints'], 'gridColumns' | 'gridRows'> {
+    const sizes = (v: string) => (v || '').replace(/\[[^\]]*\]/g, ' ').trim().split(/\s+/);
+    const [columns, rows] = [sizes(st['grid-template-columns']), sizes(st['grid-template-rows'])];
+    if (![...columns, ...rows].every((t) => /^[\d.]+px$/.test(t))) return {}; // none, subgrid, masonry
+    return { gridColumns: columns.map(parseFloat), gridRows: rows.map(parseFloat) };
   }
 
   function framePaints(f: IRFrame): boolean {

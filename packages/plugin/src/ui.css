@@ -34,8 +34,10 @@ dt{color:var(--typography-body)}
 dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .warning-text,.count{color:var(--typography-warning)}
 #fonts{display:flex;flex-direction:column;gap:12px;margin-top:-4px}
-#fonts .card{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:8px 8px 16px;color:var(--typography-body)}
+#fonts .card{display:flex;flex-direction:column;gap:12px;padding:8px;color:var(--typography-body)}
+.font-info{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-bottom:8px}
 .pair{display:flex;justify-content:space-between;gap:10px;width:100%;padding:0 4px;text-align:right}
+.fy-btn.font-link{height:32px;padding-left:12px;text-decoration:none}
 .meter{display:flex;flex-direction:column;gap:4px;padding:0 16px 4px;background:var(--background-primary)}
 .meter-labels{display:flex;justify-content:space-between;color:var(--typography-tertiary);font-size:var(--type-body-xs-size)}
 .heatmap{position:relative;display:flex;align-items:center;justify-content:center;height:240px;border-radius:12px;background:var(--background-tertiary);overflow:hidden}

@@ -2,7 +2,7 @@
 import type { Capture, IRNode, Warning } from '@iris/ir/types';
 import validate from '@iris/ir/standalone';
 import { diffPixels, type Rect } from './diff';
-import type { FontEntry } from './fonts';
+import { fontLink, type FontEntry } from './fonts';
 import type { CaptureForMain, MainToUi, UiToMain } from './messages';
 import arrow from '../../../assets/arrow-right.svg';
 import logo from '../../../assets/logomark-small.svg';
@@ -28,6 +28,10 @@ function setProgress(ratio: number) {
 
 function show(section: 'pick' | 'review' | 'progress' | 'result') {
   for (const s of ['pick', 'review', 'progress', 'result']) $(s).hidden = s !== section;
+}
+
+function svgUrl(svg: string) {
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
 function el(tag: string, text?: string, cls?: string): HTMLElement {
@@ -90,18 +94,34 @@ function renderFonts(entries: FontEntry[]) {
   };
   for (const e of entries) {
     const card = el('div', undefined, 'card');
-    const label = e.status[0].toUpperCase() + e.status.slice(1);
+    const label = { exact: 'Available', substitute: 'Substitute', missing: 'Missing' }[e.status];
     const style = e.wanted.style !== 'normal' ? ` ${e.wanted.style}` : '';
-    card.append(
+    const info = el('div', undefined, 'font-info');
+    info.append(
       el('span', label, `pill ${e.status === 'exact' ? 'is-positive' : 'is-warning'}`),
       pair('Browser', `${e.wanted.family} ${e.wanted.weight}${style}${e.isCustomFont ? ' (web font)' : ''}`),
       pair('Figma', `${e.font.family} ${e.font.style}`),
     );
+    card.append(info);
+    const url = e.status === 'missing' ? fontLink(e.wanted.family) : undefined;
+    if (url) {
+      const a = el('a', 'Download font', 'fy-btn font-link') as HTMLAnchorElement;
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noreferrer';
+      const glyph = el('span', undefined, 'fy-glyph');
+      const img = document.createElement('img');
+      img.src = svgUrl(arrow);
+      img.alt = '';
+      glyph.append(img);
+      a.append(glyph);
+      card.append(a);
+    }
     card.title = e.note;
     box.append(card);
   }
   const n = (s: string) => entries.filter((e) => e.status === s).length;
-  $('fontStatus').textContent = `${entries.length} font${entries.length === 1 ? '' : 's'}: ${n('exact')} exact, ${n('substitute')} substituted, ${n('missing')} missing.`;
+  $('fontStatus').textContent = `${entries.length} font${entries.length === 1 ? '' : 's'}: ${n('exact')} available, ${n('substitute')} substituted, ${n('missing')} missing.`;
   $<HTMLButtonElement>('import').disabled = false;
 }
 
@@ -207,7 +227,7 @@ const icons: Record<string, string> = {
   check,
 };
 for (const img of Array.from(document.querySelectorAll<HTMLImageElement>('img[data-icon]'))) {
-  img.src = `data:image/svg+xml,${encodeURIComponent(icons[img.dataset.icon!])}`;
+  img.src = svgUrl(icons[img.dataset.icon!]);
 }
 
 const input = $<HTMLInputElement>('file');

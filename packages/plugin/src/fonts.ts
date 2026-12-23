@@ -1,5 +1,6 @@
 /** Map captured fonts (family, numeric weight, style) to Figma FontNames. Pure, no figma global. */
 import type { Capture, FontRef, IRNode } from '@iris/ir/types';
+import googleFonts from './google-fonts.json';
 
 export type FigmaFont = { family: string; style: string };
 
@@ -22,6 +23,15 @@ export type FontEntry = {
 };
 
 export const fontKey = (f: FontRef) => `${f.family}|${f.weight}|${f.style}`;
+
+const googleKey = (family: string) => family.toLowerCase().replace(/(variable| vf)$/, '').replace(/[\s-]/g, '');
+const GOOGLE = new Map((googleFonts as string[]).map((name) => [googleKey(name), name]));
+
+/** The Google Fonts page of a family, or undefined when Google Fonts does not have it. */
+export function fontLink(family: string): string | undefined {
+  const name = GOOGLE.get(googleKey(family));
+  return name ? `https://fonts.google.com/specimen/${name.replace(/ /g, '+')}` : undefined;
+}
 
 type Parsed = { style: string; weight: number; italic: boolean; width: boolean };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { indexFonts, matchFont, parseStyle, pickWeight } from '../packages/plugin/src/fonts';
+import { indexFonts, matchFont, parseStyle, pickWeight, fontLink } from '../packages/plugin/src/fonts';
 import { MAC_FONTS } from './figma-mock';
 
 const idx = indexFonts(MAC_FONTS);
@@ -34,5 +34,16 @@ describe('font matching', () => {
     expect(matchFont({ family: 'monospace', weight: 400, style: 'normal' }, idx, { cssFamily: 'monospace' }).font).toEqual({ family: 'Menlo', style: 'Regular' });
     expect(matchFont({ family: 'Nope', weight: 700, style: 'normal' }, idx, { cssFamily: 'Nope, serif' }).font).toEqual({ family: 'Times', style: 'Bold' });
     expect(matchFont({ family: 'Nope', weight: 400, style: 'normal' }, idx, { cssFamily: 'Nope, ui-monospace' }).font.family).toBe('Menlo');
+  });
+});
+
+describe('fontLink', () => {
+  it('links families that are on Google Fonts', () => {
+    expect(fontLink('Open Sans')).toBe('https://fonts.google.com/specimen/Open+Sans');
+    expect(fontLink('inter variable')).toBe('https://fonts.google.com/specimen/Inter');
+  });
+  it('gives no link for other fonts', () => {
+    expect(fontLink('Segoe UI')).toBeUndefined();
+    expect(fontLink('constructor')).toBeUndefined();
   });
 });

@@ -26,6 +26,8 @@ const fonts = await Promise.all(
   ),
 );
 const css = (await Promise.all(['freya/tokens.css', 'freya/components.css', 'ui.css'].map((f) => readFile(`${here}src/${f}`, 'utf8')))).join('\n');
-const html = (await readFile(`${here}src/ui.html`, 'utf8')).replace('/*CSS*/', () => `${fonts.join('\n')}\n${css}`).replace('/*JS*/', () => js);
+// Figma Community ships only code.js and ui.html, so the font and icon licences travel inside ui.html.
+const notices = (await readFile(`${here}../../THIRD_PARTY_NOTICES.md`, 'utf8')).replace(/-->/g, '');
+const html = (await readFile(`${here}src/ui.html`, 'utf8')).replace('</body>', () => `<!--\n${notices}\n-->\n</body>`).replace('/*CSS*/', () => `${fonts.join('\n')}\n${css}`).replace('/*JS*/', () => js);
 await writeFile(`${dist}/ui.html`, html);
 console.log(`built ${dist} (ui.html ${(html.length / 1024).toFixed(1)} KB)`);

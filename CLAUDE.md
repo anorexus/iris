@@ -9,6 +9,7 @@ Current phase: **Phase 3 (precision) complete and approved.** Image import added
 - `npm run typecheck`
 - `npm run pack`: build, then write `release/iris-alpha.zip` and `release/iris-chrome-store.zip` (extension only, for the Chrome Web Store dashboard; CI keeps it as a workflow artifact). Local only. Publishing is automatic: every push to `main` runs `.github/workflows/release.yml`, which creates a GitHub Release `vMAJOR.MINOR.PATCH` (patch auto-incremented; bump major/minor in `packages/extension/static/manifest.json`). The landing page links to the latest release asset
 - `node scripts/run.mjs scripts/site-assets.ts`: regenerate the landing page's screenshots, fonts and `site/layers.js`, and the plugin's `src/sample.json`, from the built extension
+- `node scripts/run.mjs scripts/store-assets.ts`: regenerate the store images in `store/` and the padded `assets/icon-128.png` from the landing page's screenshots. `store/listing.md` holds the listing text and permission justifications
 - `node scripts/run.mjs scripts/capture-fixture.ts <fixture> [selector]`: write `test-output/<fixture>.json`
 - `node scripts/run.mjs scripts/export-captures.ts [fixture…]`: write importable captures to `test-output/captures/`
 - `node scripts/run.mjs scripts/results.ts`: print the per-fixture results table for `tests/results.md`

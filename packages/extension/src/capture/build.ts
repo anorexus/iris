@@ -785,6 +785,7 @@ export function buildTree(input: BuildInput): BuildOutput {
       if (b.width <= 0 || b.height <= 0) return [];
       return [makeImg(ni, li, st)];
     }
+    if (snap.blanked.has(ni)) return [];
     if (PLACEHOLDER_TAGS.has(tag)) {
       warn(tag, `<${tag}> is not captured; replaced by a placeholder`, ni);
       const src = snap.attrs(ni).src;

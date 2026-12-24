@@ -15,6 +15,7 @@ import { validateCapture } from '../packages/ir/src';
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const DIST = path.join(ROOT, 'packages/extension/dist');
 const FIX = path.join(ROOT, 'fixtures');
+const FOREIGN = path.join(FIX, 'foreign-extension');
 const hasBuild = existsSync(path.join(DIST, 'manifest.json'));
 
 let server: Server;
@@ -44,7 +45,7 @@ beforeAll(async () => {
     headless: true,
     viewport: { width: 1024, height: 768 },
     acceptDownloads: true,
-    args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
+    args: [`--disable-extensions-except=${DIST},${FOREIGN}`, `--load-extension=${DIST},${FOREIGN}`],
   });
   const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
   extId = new URL(sw.url()).host;
@@ -114,6 +115,23 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     expect(await page.locator('iris-picker').count()).toBe(0);
     expect(await page.locator('[data-iris-root]').count()).toBe(0);
     expect(page.url()).toBe(url);
+    await Promise.all([viewer.close(), helper.close(), page.close()]);
+  });
+
+  it.each(['plain', 're-added', 'script-url', 'slow-unload'])("captures a page holding another extension's frame (%s)", async (variant) => {
+    const page = await ctx.newPage();
+    const url = `${base}/card.html?foreign=${variant}`;
+    const foreign = () => page.frames().some((f) => f.url().startsWith('chrome-extension://'));
+    await page.goto(url);
+    await expect.poll(foreign).toBe(true);
+    const helper = await extPage();
+    const tabId = await tabIdFor(helper, url);
+    const viewerPromise = ctx.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
+    await helper.evaluate((id) => chrome.runtime.sendMessage({ type: 'capture-full', tabId: id }), tabId);
+    const viewer = await viewerPromise;
+    await viewer.waitForSelector('header');
+    expect(await viewer.locator('body').innerText()).not.toMatch(/iframe/i);
+    if (variant !== 'script-url') await expect.poll(foreign).toBe(true); // reloaded afterwards
     await Promise.all([viewer.close(), helper.close(), page.close()]);
   });
 

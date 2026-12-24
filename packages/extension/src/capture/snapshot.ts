@@ -25,6 +25,9 @@ export type TextBox = { start: number; length: number; x: number; y: number; wid
 /** Set on rotated elements while the snapshot is taken: "a,b,c,d". */
 export const ROTATION_ATTR = 'data-iris-rotation';
 
+/** Other extensions' iframes are navigated here for the capture; they are not part of the page. */
+export const BLANKED_URL = 'about:blank#iris';
+
 export class Snap {
   readonly strings: string[];
   readonly doc: any;
@@ -35,6 +38,8 @@ export class Snap {
   private readonly rare: Record<string, Map<number, number>> = {};
   private readonly styleCache = new Map<number, Style>();
   private readonly attrCache = new Map<number, Record<string, string>>();
+  /** Iframe nodes blanked for the capture. */
+  readonly blanked = new Set<number>();
   readonly contentWidth: number;
   readonly contentHeight: number;
 
@@ -71,6 +76,9 @@ export class Snap {
       if (rd) rd.index.forEach((idx: number, k: number) => m.set(idx, rd.value[k]));
       this.rare[key] = m;
     }
+    n.contentDocumentIndex?.index.forEach((ni: number, k: number) => {
+      if (this.str(result.documents[n.contentDocumentIndex.value[k]]?.documentURL) === BLANKED_URL) this.blanked.add(ni);
+    });
     this.contentWidth = this.doc.contentWidth ?? 0;
     this.contentHeight = this.doc.contentHeight ?? 0;
   }

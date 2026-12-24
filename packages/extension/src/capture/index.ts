@@ -113,8 +113,9 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     });
     await evalPage(send, rerotate, ROTATION_ATTR);
     const snap = new Snap(raw);
-    if (raw.documents.length > 1) {
-      warnings.push({ code: 'iframe', message: `${raw.documents.length - 1} iframe document(s) skipped`, selector: 'iframe', severity: 'warning' });
+    const iframes = raw.documents.length - 1 - snap.blanked.size;
+    if (iframes > 0) {
+      warnings.push({ code: 'iframe', message: `${iframes} iframe document(s) skipped`, selector: 'iframe', severity: 'warning' });
     }
 
     // Root node.

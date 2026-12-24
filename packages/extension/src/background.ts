@@ -1,6 +1,6 @@
 /** Service worker: attaches chrome.debugger, runs capture(), stores the result, opens the viewer. */
 import { capture, CaptureError } from './capture';
-import { removeForeignFrames, restoreForeignFrames } from './foreign-frames';
+import { attachWithoutForeignFrames, restoreFrames } from './foreign-frames';
 import type { Msg, Reply } from './messages';
 import { saveLast } from './store';
 
@@ -26,8 +26,7 @@ async function runCapture(tabId: number, mode: 'full' | 'selection'): Promise<vo
     const tab = await chrome.tabs.get(tabId);
     url = tab.url;
     const zoom = await chrome.tabs.getZoom(tabId);
-    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: removeForeignFrames });
-    await chrome.debugger.attach(target, '1.3');
+    await attachWithoutForeignFrames(tabId);
     attached = true;
     const send = (method: string, params?: Record<string, unknown>) =>
       chrome.debugger.sendCommand(target, method, params) as Promise<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -38,7 +37,7 @@ async function runCapture(tabId: number, mode: 'full' | 'selection'): Promise<vo
     await saveLast({ ok: false, error: msg, url, at: new Date().toISOString() });
   } finally {
     if (attached) await chrome.debugger.detach(target).catch(() => undefined);
-    await chrome.scripting.executeScript({ target: { tabId, allFrames: true }, func: restoreForeignFrames }).catch(() => undefined);
+    await restoreFrames(tabId).catch(() => undefined);
     busy.delete(tabId);
   }
   await chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') });

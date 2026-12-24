@@ -73,7 +73,7 @@ figcaption{margin-top:12px;font:var(--type-body-s-weight) var(--type-body-s-size
 .wide{grid-column:span 2}
 .cap{margin-top:auto;padding:24px}
 .art{display:grid;place-items:center;align-content:center;height:300px;overflow:hidden;padding:24px;background:var(--background-secondary)}
-.crop{width:290px;padding:12px 0 16px 12px;outline:2px solid var(--liq-accent);outline-offset:4px;background:#ff4f1f;color:#190b06;font:500 60px/55px var(--font-family-numeric);letter-spacing:-3.2px}
+.crop{width:290px;padding:12px 0 16px 12px;outline:2px solid var(--liq-accent);outline-offset:4px;background:#e2e3e3;color:#17181a;font:500 60px/57px var(--font-family-numeric);letter-spacing:-3.3px}
 .specs{display:flex;gap:8px;margin-top:20px}
 .wave{width:100%;max-width:320px;overflow:visible}
 .wave .path{fill:none;stroke:var(--liq-accent);stroke-width:1.5}
@@ -82,7 +82,7 @@ figcaption{margin-top:12px;font:var(--type-body-s-weight) var(--type-body-s-size
 .auto i{flex:1;height:112px;border-radius:var(--r-sm);background:linear-gradient(var(--c) 0 0) center 34%/60% 10px no-repeat,linear-gradient(var(--fill-quaternary) 0 0) 14px 62%/50% 6px no-repeat,linear-gradient(var(--fill-quinary) 0 0) 14px 78%/65% 5px no-repeat,var(--background-primary)}
 .auto em{display:grid;place-items:center;width:26px;background:var(--liq-accent-soft);color:var(--typography-title);font:var(--type-numeric-xs-weight) var(--type-numeric-xs-size)/var(--type-numeric-xs-line) var(--type-numeric-xs-family);font-style:normal}
 .picker{height:auto;padding:32px 32px 0}
-.picker img{width:100%;aspect-ratio:766/368;border-radius:var(--r-control) var(--r-control) 0 0;object-fit:cover;object-position:0 64%}
+.picker img{width:100%;aspect-ratio:766/368;border-radius:var(--r-control) var(--r-control) 0 0;object-fit:cover;object-position:0 100%}
 .keyed{display:flex;flex-wrap:wrap;gap:20px 40px;align-items:center;justify-content:space-between}
 .keyed>p{flex:1 1 300px}
 .keys{display:grid;grid-template-columns:auto auto;gap:8px 24px;font:var(--type-body-s-weight) var(--type-body-s-size)/var(--type-body-s-line) var(--type-body-s-family)}

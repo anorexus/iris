@@ -85,14 +85,16 @@ try {
 
   // After the capture: shot() disturbs the page's viewport size.
   await shot(page, 'demo');
+  await page.bringToFront();
   await page.setViewportSize({ width: 961, height: 638 });
   await page.setViewportSize({ width: 960, height: 638 });
-  await page.bringToFront();
+  await page.waitForFunction(() => innerWidth === 960 && innerHeight === 638);
   await run('start-picker');
   await page.waitForSelector('iris-picker', { state: 'attached' });
-  const box = (await page.locator('.card').first().boundingBox())!;
-  await page.mouse.move(box.x + 8, box.y + 8);
-  await page.mouse.click(box.x + 8, box.y + 8);
+  const box = (await page.locator('.pads').boundingBox())!;
+  // The gap between two pads, so the click selects the whole group.
+  await page.mouse.move(box.x + 65, box.y + 20);
+  await page.mouse.click(box.x + 65, box.y + 20);
   await page.waitForTimeout(300);
   await shot(page, 'picker');
   await page.keyboard.press('Escape');

@@ -91,3 +91,15 @@ Captured 22 popular sites at 1440px and rebuilt each in Chrome following the plu
 - **Colours:** `oklch`, `oklab`, `lab`, `lch`, `hsl`, `hwb`, Display P3, linear sRGB and XYZ are converted to sRGB (clipped), also in SVG markup.
 
 Known limits: when a sibling must be both above and below another, its own order decides. Gradients blend in sRGB.
+
+## Live sites: backgrounds, image loading, gradient text, clip-path (2026-12-24)
+
+Same method, 33 live pages: all valid, no layer fails to build. `fixtures/backgrounds.html` matches its screenshot at 100%.
+- **Backgrounds:** size, position, repeat and origin are followed, for images and gradients, also on links that wrap. SVG backgrounds are imported as vectors. An image that did not load is left out.
+- **Images** load eight at a time, with a 10 s limit each. IKEA: 29 s to 3 to 5 s.
+- **Gradient text** (`background-clip: text`) becomes a gradient text fill.
+- **clip-path:** `inset()` becomes a clipping frame; elements clipped to nothing are left out.
+
+Known limits: gradients repeated more than 64 times are approximated by one; other `clip-path` shapes are not supported. Captures now use new optional fields (`crop`, `tile`, `background`), which an older plugin rejects.
+
+Visual check in Figma: pending, manual.

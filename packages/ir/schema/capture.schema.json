@@ -462,6 +462,10 @@
         "box": {
           "$ref": "#/definitions/Box"
         },
+        "crop": {
+          "$ref": "#/definitions/Box",
+          "description": "The part of the image that fills the box, as fractions of the image. Overrides objectFit."
+        },
         "id": {
           "type": "string"
         },
@@ -495,6 +499,10 @@
         "src": {
           "description": "Original URL; empty for placeholders of canvas/video/iframe.",
           "type": "string"
+        },
+        "tile": {
+          "description": "Repeated from the top-left corner, each copy this many CSS px wide. Overrides objectFit.",
+          "type": "number"
         },
         "transform": {
           "description": "2D matrix [a, b, c, d, e, f] around transformOrigin; box is the untransformed box.",
@@ -637,6 +645,26 @@
             "JUSTIFIED"
           ],
           "type": "string"
+        },
+        "background": {
+          "additionalProperties": false,
+          "description": "background-clip: text. Shows through runs whose colour is not opaque; paints cover `box`, bottom to top.",
+          "properties": {
+            "box": {
+              "$ref": "#/definitions/Box"
+            },
+            "paints": {
+              "items": {
+                "$ref": "#/definitions/Paint"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "paints",
+            "box"
+          ],
+          "type": "object"
         },
         "blendMode": {
           "type": "string"

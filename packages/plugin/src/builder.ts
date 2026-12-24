@@ -7,7 +7,7 @@ import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint
 import { fitText, pinLines } from './autofit';
 import { applyLayout, shrinks } from './autolayout';
 import { fontKey, type FigmaFont } from './fonts';
-import { gradientPaint, shadowEffects } from './paints';
+import { gradientPaint, gradientWithin, shadowEffects } from './paints';
 
 export type BuilderApi = Pick<PluginAPI, 'createFrame' | 'createText' | 'createNodeFromSvg' | 'loadFontAsync' | 'createImage' | 'base64Decode'>;
 
@@ -252,6 +252,8 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
 
   function imagePaint(ir: IRImage, hash: string): ImagePaint {
     const base = { type: 'IMAGE' as const, imageHash: hash };
+    if (ir.crop) return { ...base, scaleMode: 'CROP', imageTransform: [[ir.crop.width, 0, ir.crop.x], [0, ir.crop.height, ir.crop.y]] };
+    if (ir.tile) return { ...base, scaleMode: 'TILE', scalingFactor: ir.tile / capture.assets![ir.src].width };
     const fit = ir.objectFit;
     if (fit === 'contain') return { ...base, scaleMode: 'FIT' };
     if (fit === 'cover') return { ...base, scaleMode: 'FILL' };
@@ -331,6 +333,19 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
   }
 
   function makeText(ir: IRText, parent: FrameNode | null, parentAbs: { x: number; y: number }, box: IRFrame | null, grandparent: IRFrame | null): TextNode {
+    const t = layOutText(ir, parent, parentAbs, box, grandparent);
+    const bg = ir.background;
+    if (!bg) return t;
+    // The background spans its element; the text layer has its own box, known only now.
+    const at = { x: t.x + parentAbs.x, y: t.y + parentAbs.y, width: t.width, height: t.height };
+    const paints = bg.paints.map((p) => (p.type === 'solid' ? solid(p.color) : gradientWithin(p, bg.box, at)));
+    for (const r of ir.runs) {
+      if (r.end > r.start && r.color.a < 1) t.setRangeFills(r.start, r.end, r.color.a > 0 ? [...paints, solid(r.color)] : paints);
+    }
+    return t;
+  }
+
+  function layOutText(ir: IRText, parent: FrameNode | null, parentAbs: { x: number; y: number }, box: IRFrame | null, grandparent: IRFrame | null): TextNode {
     const t = api.createText();
     current = t;
     parent?.appendChild(t);

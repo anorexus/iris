@@ -2,7 +2,7 @@
 
 export const STYLE_PROPS = [
   'display', 'position', 'visibility', 'opacity', 'overflow-x', 'overflow-y', 'z-index',
-  'background-color', 'background-image', 'background-size', 'background-clip', '-webkit-background-clip',
+  'background-color', 'background-image', 'background-size', 'background-position-x', 'background-position-y', 'background-repeat', 'background-origin', 'background-clip', '-webkit-background-clip',
   'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width',
   'border-top-style', 'border-right-style', 'border-bottom-style', 'border-left-style',
   'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color',

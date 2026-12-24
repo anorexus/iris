@@ -2,10 +2,10 @@
  * capture(): drive CDP to produce an Iris IR capture.
  * Works with any CDP transport: chrome.debugger in the extension, Playwright CDPSession in tests.
  */
-import { IR_VERSION, type Capture, type FontUse, type ImageAsset, type IRNode, type Warning } from '@iris/ir/types';
-import { buildTree, fontSpecOf } from './build';
+import { IR_VERSION, type Capture, type FontUse, type Box, type ImageAsset, type IRNode, type Warning } from '@iris/ir/types';
+import { backgroundUrls, buildTree, fontSpecOf } from './build';
 import { firstFamily, plainColors } from './css';
-import { fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
+import { fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSizes, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
 import { ROTATION_ATTR, Snap, STYLE_PROPS } from './snapshot';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -55,6 +55,22 @@ function pngSize(b64: string): { width: number; height: number } {
   return { width: u32(16), height: u32(20) };
 }
 
+/** Run `fn` over the items, a few at a time. Results keep the order of the items. */
+async function pool<T, R>(items: T[], fn: (item: T) => Promise<R>, size = 8): Promise<R[]> {
+  const out: R[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return out;
+}
+
+const isSvgUrl = (src: string) => /\.svg$/i.test(src.split(/[?#]/)[0]) || src.startsWith('data:image/svg+xml');
+
 const MIME: [RegExp, string][] = [[/^iVBOR/, 'image/png'], [/^\/9j\//, 'image/jpeg'], [/^R0lGOD/, 'image/gif'], [/^UklGR/, 'image/webp']];
 
 /** The bytes of every image in the tree, taken from the page's loaded resources where possible. */
@@ -67,17 +83,20 @@ async function collectImages(send: Send, root: IRNode, opts: CaptureOptions, war
   if (!wanted.size) return assets;
   await send('Page.enable').catch(() => undefined);
   const frameId: string | undefined = await send('Page.getResourceTree').then((r) => r.frameTree.frame.id, () => undefined);
-  for (const [src, selector] of wanted) {
+  const loaded = await pool([...wanted.keys()], async (src) => {
     let url: string | null = src.startsWith('data:') ? src : null;
     if (!url && frameId) {
       const r = await send('Page.getResourceContent', { frameId, url: src }).catch(() => null);
       if (r?.base64Encoded && r.content) url = `data:${MIME.find(([re]) => re.test(r.content))?.[1] ?? 'application/octet-stream'};base64,${r.content}`;
     }
     url ??= (opts.fetchImage ? await opts.fetchImage(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchDataUrlInPage, src).catch(() => null));
-    const asset = url ? await evalPage<ImageAsset | null>(send, toFigmaImage, url).catch(() => null) : null;
+    return url ? evalPage<ImageAsset | null>(send, toFigmaImage, url).catch(() => null) : null;
+  });
+  [...wanted].forEach(([src, selector], i) => {
+    const asset = loaded[i];
     if (asset) assets[src] = asset;
     else warnings.push({ code: 'image-unavailable', message: 'Image data could not be read; it imports as a placeholder', selector, severity: 'warning' });
-  }
+  });
   return assets;
 }
 
@@ -160,7 +179,30 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
       return false;
     };
     const svgs = new Map<number, SvgResult | null>();
-    const svgImages = new Map<number, string | null>();
+    const svgSources = new Map<number, string>();
+    const backgrounds = new Set<string>();
+    const lines = new Map<number, Box[]>();
+    const absolute = (src: string) => {
+      try {
+        return new URL(src, info.url).href;
+      } catch {
+        return src;
+      }
+    };
+    const svgText = async (src: string): Promise<string | null> => {
+      let text: string | null = null;
+      if (src.startsWith('data:image/svg+xml')) {
+        const [, meta, data] = /^data:([^,]*),(.*)$/s.exec(src) || [];
+        try {
+          text = meta?.includes('base64') ? new TextDecoder().decode(Uint8Array.from(atob(decodeURIComponent(data)), (c) => c.charCodeAt(0))) : decodeURIComponent(data || '');
+        } catch {
+          text = data || null; // a stray % is legal in a data URL
+        }
+      } else {
+        text = (opts.fetchText ? await opts.fetchText(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchTextInPage, src));
+      }
+      return text && /<svg[\s>]/i.test(text) ? plainColors(text) : null;
+    };
     for (let i = 0; i < snap.count; i++) {
       if (snap.nodeType(i) !== 1 || snap.layout(i) === undefined || !inRoot(i)) continue;
       const tag = snap.tag(i);
@@ -173,26 +215,27 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
         svgs.set(snap.backendId(i), r && { ...r, markup: plainColors(r.markup) });
       } else if (tag === 'img') {
         const src = snap.rareString('currentSourceURL', i) || snap.attrs(i).src || '';
-        if (!/\.svg(\?|#|$)/i.test(src.split('?')[0]) && !src.startsWith('data:image/svg+xml')) continue;
-        let abs = src;
-        try {
-          abs = new URL(src, info.url).href;
-        } catch {
-          /* keep */
-        }
-        let text: string | null = null;
-        if (abs.startsWith('data:image/svg+xml')) {
-          const [, meta, data] = /^data:([^,]*),(.*)$/s.exec(abs) || [];
-          text = meta?.includes('base64') ? atob(data) : decodeURIComponent(data || '');
-        } else {
-          text = (opts.fetchText ? await opts.fetchText(abs).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchTextInPage, abs));
-        }
-        svgImages.set(snap.backendId(i), text && /<svg[\s>]/i.test(text) ? plainColors(text) : null);
+        if (isSvgUrl(src)) svgSources.set(snap.backendId(i), absolute(src));
+      }
+      const st = snap.style(snap.layout(i)!);
+      const urls = backgroundUrls(st);
+      for (const u of urls) backgrounds.add(absolute(u));
+      // An inline box can run over several lines, and its background with it.
+      if (st.display === 'inline' && !snap.pseudo(i) && st['background-image'] !== 'none' && snap.bounds(snap.layout(i)!).height > 1.8 * parseFloat(st['font-size'])) {
+        const rects = await callOn<Box[]>(send, snap.backendId(i), lineRects);
+        if (rects && rects.length > 1) lines.set(snap.backendId(i), rects);
       }
     }
+    const markup = new Map<string, string | null>();
+    const svgUrls = [...new Set([...svgSources.values(), ...[...backgrounds].filter(isSvgUrl)])];
+    (await pool(svgUrls, svgText)).forEach((text, i) => markup.set(svgUrls[i], text));
+    const svgImages = new Map([...svgSources].map(([id, src]) => [id, markup.get(src) ?? null]));
+    const backgroundList = [...backgrounds];
+    const sizes = await evalPage<([number, number] | null)[]>(send, imageSizes, backgroundList);
+    const images = new Map(backgroundList.map((src, i) => [src, { size: sizes[i], svg: markup.get(src) ?? null }]));
 
     progress('Building tree');
-    const built = buildTree({ snap, rootNi, mode: opts.mode, viewportWidth: info.clientWidth, baseUrl: info.url, metrics, svgs, svgImages });
+    const built = buildTree({ snap, rootNi, mode: opts.mode, viewportWidth: info.clientWidth, baseUrl: info.url, metrics, svgs, svgImages, images, lines });
     warnings.push(...built.warnings);
 
     // Platform fonts.

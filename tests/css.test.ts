@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sizeSvg, svgSize } from '../packages/extension/src/capture/build';
 import { lengthPct, parseColor, parseGradient, parseShadows, plainColors, splitTop } from '../packages/extension/src/capture/css';
 
 describe('css parsers', () => {
@@ -60,6 +61,15 @@ describe('css parsers', () => {
   });
   it('rewrites colours in SVG markup', () => {
     expect(plainColors('<path fill="oklch(1 0 0)" stroke="lab(0 0 0 / 0.5)" id="color"/>')).toBe('<path fill="rgb(255, 255, 255)" stroke="rgba(0, 0, 0, 0.5)" id="color"/>');
+  });
+  it('SVG sizes', () => {
+    expect(svgSize('<svg width="12" height="6px" viewBox="0 0 1 1">')).toEqual({ width: 12, height: 6, ratio: 2 });
+    expect(svgSize('<svg viewBox="0 0 24 12">')).toEqual({ ratio: 2 });
+    expect(svgSize('<svg width="100%" height="10" viewBox="0 0 24 12">')).toEqual({ width: 20, height: 10, ratio: 2 });
+    expect(svgSize('<svg>')).toEqual({});
+    // Resized without a viewBox: one is added, so the drawing scales too.
+    expect(sizeSvg('<svg width="48" height="48"><g/></svg>', 24, 24)).toContain('viewBox="0 0 48 48"');
+    expect(sizeSvg('<svg viewBox="0 0 9 9"/>', 24, 24)).not.toContain('0 0 48');
   });
   it('splitTop', () => {
     expect(splitTop('a(b, c), d', ',')).toEqual(['a(b, c)', 'd']);

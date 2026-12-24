@@ -1,7 +1,7 @@
 /** Snapshot -> IR tree. Pure: all page access happens before (metrics, svg markup) via callbacks. */
 import { elementName, imageName, svgName, textName } from '@iris/ir/naming';
 import {
-  type BorderStyle, type FontRef, type FontStyle, type IRFrame, type IRImage, type IRNode, type IRSvg,
+  type BorderStyle, type Box, type FontRef, type FontStyle, type IRFrame, type IRImage, type IRNode, type IRSvg,
   type IRText, type Paint, type RGBA, type Shadow, type Side, type Source, type TextDecoration,
   type TextLine, type TextRun, type Warning, type WarningSeverity,
 } from '@iris/ir/types';
@@ -25,6 +25,19 @@ function fontStyleOf(st: Style): FontStyle {
   return s.startsWith('oblique') ? 'oblique' : s === 'italic' ? 'italic' : 'normal';
 }
 
+const urlOf = (layer: string) => /^url\(\s*["']?(.*?)["']?\s*\)$/s.exec(layer)?.[1].replace(/\\(["'()\\\s])/g, '$1');
+
+/** URLs of the background images an element shows. */
+export function backgroundUrls(st: Style): string[] {
+  const img = st['background-image'];
+  return !img || img === 'none' ? [] : splitTop(img, ',').map(urlOf).filter((u): u is string => !!u);
+}
+
+const clipsToText = (st: Style) => /text/.test(`${st['background-clip']} ${st['-webkit-background-clip']}`);
+
+/** Above this many copies a repeated gradient is approximated by one. */
+const MAX_TILES = 64;
+
 export type BuildInput = {
   snap: Snap;
   rootNi: number;
@@ -37,6 +50,10 @@ export type BuildInput = {
   svgs: Map<number, { markup: string; title: string; hasText: boolean; unresolvedUse: number } | null>;
   /** backendNodeId of <img> -> fetched svg markup */
   svgImages: Map<number, string | null>;
+  /** Background image URL -> natural size (null: did not load) and SVG markup. */
+  images: Map<string, { size: [number, number] | null; svg: string | null }>;
+  /** backendNodeId of an inline element -> its box on each line, when there are several. */
+  lines: Map<number, Box[]>;
 };
 
 export type BuildOutput = {
@@ -48,7 +65,7 @@ export type BuildOutput = {
   runs: { key: FontKey; run: TextRun }[];
 };
 
-type Ctx = { decoration: TextDecoration; href?: string };
+type Ctx = { decoration: TextDecoration; href?: string; textBackground?: IRText['background'] };
 
 type Piece = { li: number; ownerNi: number; style: Style; href?: string; decoration: TextDecoration } | { br: true };
 
@@ -217,50 +234,221 @@ export function buildTree(input: BuildInput): BuildOutput {
     return { width, style, color: c };
   }
 
-  function backgroundOf(st: Style, w: number, h: number, ni: number, li: number): { fills: Paint[]; images: IRImage[] } {
-    const fills: Paint[] = [];
-    const images: IRImage[] = [];
-    const clip = st['background-clip'] || st['-webkit-background-clip'];
-    if (/text/.test(clip || '') || /text/.test(st['-webkit-background-clip'] || '')) {
-      warn('background-clip-text', 'background-clip: text is not supported; background dropped', ni);
-      return { fills, images };
+  type Tiling = { width: number; height: number; x: number; y: number; repeatX: boolean; repeatY: boolean };
+
+  /** Size and place of a background layer's first copy, relative to the border box (w x h). */
+  function tiling(st: Style, i: number, w: number, h: number, natural: { width?: number; height?: number; ratio?: number }): Tiling {
+    const layer = (p: keyof Style) => {
+      const list = splitTop(st[p] || '', ',');
+      return list.length ? list[i % list.length] : '';
+    };
+    // The positioning area: the padding box unless background-origin says otherwise.
+    const origin = layer('background-origin');
+    const edge = (side: 'top' | 'right' | 'bottom' | 'left') =>
+      origin === 'border-box' ? 0 : (px(st[`border-${side}-width`]) || 0) + (origin === 'content-box' ? px(st[`padding-${side}`]) || 0 : 0);
+    const [left, top] = [edge('left'), edge('top')];
+    const aw = Math.max(0, w - left - edge('right'));
+    const ah = Math.max(0, h - top - edge('bottom'));
+
+    const ratio = natural.ratio ?? (natural.width && natural.height ? natural.width / natural.height : undefined);
+    const fit = (cover: boolean) => {
+      if (!ratio) return [aw, ah];
+      const wide = cover === aw / ah > ratio;
+      return wide ? [aw, aw / ratio] : [ah * ratio, ah];
+    };
+    const size = layer('background-size') || 'auto';
+    let width: number;
+    let height: number;
+    if (size === 'cover' || size === 'contain') [width, height] = fit(size === 'cover');
+    else {
+      const [sw, sh = 'auto'] = splitTop(size, ' ');
+      const [cw, ch] = [sw === 'auto' ? undefined : lengthPct(sw, aw), sh === 'auto' ? undefined : lengthPct(sh, ah)];
+      if (cw === undefined && ch === undefined) [width, height] = natural.width && natural.height ? [natural.width, natural.height] : fit(false);
+      else {
+        width = cw ?? (ratio ? ch! * ratio : natural.width ?? aw);
+        height = ch ?? (ratio ? cw! / ratio : natural.height ?? ah);
+      }
     }
+    const repeat = layer('background-repeat') || 'repeat';
+    const [rx, ry = rx] = repeat === 'repeat-x' ? ['repeat', 'no-repeat'] : repeat === 'repeat-y' ? ['no-repeat', 'repeat'] : repeat.split(' ');
+    if (rx === 'round' && width > 0) width = aw / Math.max(1, Math.round(aw / width));
+    if (ry === 'round' && height > 0) height = ah / Math.max(1, Math.round(ah / height));
+    const at = (v: string, free: number) => {
+      const n = lengthPct({ left: '0%', top: '0%', center: '50%', right: '100%', bottom: '100%' }[v] ?? (v || '0%'), free);
+      return Number.isFinite(n) ? n : 0;
+    };
+    return {
+      width, height,
+      x: left + at(layer('background-position-x'), aw - width),
+      y: top + at(layer('background-position-y'), ah - height),
+      repeatX: rx !== 'no-repeat', repeatY: ry !== 'no-repeat',
+    };
+  }
+
+  const overlap = (a: Box, b: Box): Box | null => {
+    const x = Math.max(a.x, b.x);
+    const y = Math.max(a.y, b.y);
+    const width = Math.min(a.x + a.width, b.x + b.width) - x;
+    const height = Math.min(a.y + a.height, b.y + b.height) - y;
+    return width > 0.01 && height > 0.01 ? { x, y, width, height } : null;
+  };
+  const sameBox = (a: Box, b: Box, by = 0.5) =>
+    Math.abs(a.x - b.x) < by && Math.abs(a.y - b.y) < by && Math.abs(a.width - b.width) < by && Math.abs(a.height - b.height) < by;
+
+  /** A layer that is not an element of its own: part of a background, or a clip around an element. */
+  function helperFrame(ni: number, name: string, box: Box, more: Partial<IRFrame>): IRFrame {
+    return {
+      id: nextId(), type: 'frame', name, source: source(ni), box, opacity: 1, paintOrder: 0, fills: [],
+      borders: { top: emptySide(), right: emptySide(), bottom: emptySide(), left: emptySide() },
+      radius: [0, 0, 0, 0], shadows: [], clip: false,
+      layoutHints: { display: 'block', padding: [0, 0, 0, 0], position: 'absolute' },
+      children: [], ...more,
+    };
+  }
+
+  /** Copies of a tile that show inside `area`; null when there are more than `max`. */
+  function copies(t: Tiling, area: Box, max: number): Box[] | null {
+    const starts = (first: number, size: number, repeat: boolean, from: number, length: number) => {
+      if (!repeat) return [first];
+      const out: number[] = [];
+      for (let p = first + Math.floor((from - first) / size + 1e-6) * size; p < from + length - 0.01 && out.length <= max; p += size) out.push(p);
+      return out;
+    };
+    const xs = starts(t.x, t.width, t.repeatX, area.x, area.width);
+    const ys = starts(t.y, t.height, t.repeatY, area.y, area.height);
+    if (xs.length * ys.length > max) return null;
+    return ys.flatMap((y) => xs.map((x) => ({ x, y, width: t.width, height: t.height }))).filter((b) => overlap(b, area));
+  }
+
+  function backgroundOf(st: Style, ni: number, li: number): { fills: Paint[]; layers: IRNode[] } {
+    const fills: Paint[] = [];
+    const layers: IRNode[] = [];
+    if (clipsToText(st)) return { fills, layers }; // painted by the text, see textBackground
     const bg = color(st['background-color'], ni, 'background');
     if (bg && bg.a > 0) fills.push({ type: 'solid', color: bg });
     const img = st['background-image'];
-    if (img && img !== 'none') {
-      const layers = splitTop(img, ',').reverse(); // CSS lists top layer first
-      for (const layer of layers) {
-        if (/gradient\(/.test(layer)) {
-          const p = parseGradient(layer, w, h, (m) => warn('gradient', m, ni));
-          if (p) fills.push(p);
-          const size = st['background-size'];
-          if (p && size && size !== 'auto' && size !== 'auto auto') {
-            warn('background-size', `background-size "${size}" on a gradient is approximated as the full box`, ni, 'info');
-          }
-        } else {
-          const m = /^url\(\s*["']?(.*?)["']?\s*\)$/.exec(layer);
-          if (!m) {
-            warn('background-image', `Unsupported background layer "${layer.slice(0, 60)}"`, ni);
-            continue;
-          }
-          const box = snap.bounds(li);
-          images.push({
-            id: nextId(),
-            type: 'image',
-            name: imageName({ ...nameInput(ni), src: m[1] }),
-            source: source(ni),
-            box,
-            opacity: 1,
-            paintOrder: 0,
-            src: absUrl(m[1]),
-            radius: radiusOf(st, box.width, box.height, ni),
-            objectFit: st['background-size'] || 'auto',
-          });
-        }
+    if (!img || img === 'none') return { fills, layers };
+    const bounds = snap.bounds(li);
+    // Where the background shows. An inline box is one long strip, cut into lines.
+    const lines = input.lines.get(snap.backendId(ni)) ?? [bounds];
+    const stripWidth = lines.reduce((s, l) => s + l.width, 0);
+    const [bw, bh] = [stripWidth, lines[0].height];
+    if (!(bw > 0 && bh > 0)) return { fills, layers };
+    const radius = lines.length === 1 ? radiusOf(st, bw, bh, ni) : ([0, 0, 0, 0] as IRFrame['radius']);
+    const list = splitTop(img, ',');
+    for (let i = list.length - 1; i >= 0; i--) { // CSS lists the top layer first
+      const layer = list[i];
+      if (layer === 'none') continue;
+      const url = urlOf(layer);
+      const gradient = /gradient\(/.test(layer);
+      if (!url && !gradient) {
+        warn('background-image', `Unsupported background layer "${layer.slice(0, 60)}"`, ni);
+        continue;
+      }
+      const src = url ? absUrl(url) : '';
+      const image = input.images.get(src);
+      if (url && !image?.size && !image?.svg) {
+        warn('background-image', 'Background image did not load; left out', ni, 'info');
+        continue;
+      }
+      const t = tiling(st, i, bw, bh, image?.svg ? svgSize(image.svg) : image?.size ? { width: image.size[0], height: image.size[1] } : {});
+      if (!(t.width > 0.01 && t.height > 0.01)) continue; // background-size: 0 paints nothing
+      let offset = 0;
+      for (const line of lines) {
+        // This line's part of the strip, and page coordinates for it.
+        const area = { x: offset, y: 0, width: line.width, height: line.height };
+        const toPage = (b: Box): Box => ({ ...b, x: b.x - area.x + line.x, y: b.y + line.y });
+        offset += line.width;
+        const corners = (b: Box) => (sameBox(b, area) ? radius : ([0, 0, 0, 0] as IRFrame['radius']));
+        if (gradient) layers.push(...gradientLayers(layer, t, area, toPage, corners, lines.length === 1 && layers.length === 0 ? fills : null, ni));
+        else layers.push(...imageLayers(src, image!.svg, t, area, toPage, corners, st, i, ni));
       }
     }
-    return { fills, images };
+    return { fills, layers };
+  }
+
+  /** A gradient that fills its box becomes a fill when nothing lies under it; any other becomes layers. */
+  function gradientLayers(layer: string, t: Tiling, area: Box, toPage: (b: Box) => Box, corners: (b: Box) => IRFrame['radius'], fills: Paint[] | null, ni: number): IRNode[] {
+    const paint = (w: number, h: number) => parseGradient(layer, w, h, (m) => warn('gradient', m, ni));
+    const whole = () => {
+      const p = paint(area.width, area.height);
+      if (p && fills) fills.push(p);
+      return p && !fills ? [helperFrame(ni, 'background', toPage(area), { fills: [p], radius: corners(area) })] : [];
+    };
+    // The positioning area can be a border smaller than the box; that difference does not show.
+    const inner = Math.max(t.x - area.x, 0) + Math.max(t.y, 0);
+    if (inner < 20 && t.x + t.width >= area.x + area.width - inner && t.y + t.height >= area.height - inner && t.width <= area.width && t.height <= area.height) return whole();
+    const probe = paint(t.width, t.height);
+    if (!probe) return [];
+    // A straight gradient is the same all along one axis: one long copy will do.
+    if (probe.type === 'linear' && t.repeatX && probe.angle % 180 === 0) t = { ...t, x: area.x, width: area.width, repeatX: false };
+    if (probe.type === 'linear' && t.repeatY && Math.abs(probe.angle % 180) === 90) t = { ...t, y: area.y, height: area.height, repeatY: false };
+    const boxes = copies(t, area, MAX_TILES);
+    if (!boxes) {
+      warn('background-size', 'A finely repeated gradient is approximated by a single one', ni, 'info');
+      return whole();
+    }
+    const tiles = boxes.map((b) => helperFrame(ni, 'background', toPage(b), { fills: [probe], radius: corners(b) }));
+    if (tiles.length === 0) return [];
+    const fits = boxes.every((b) => sameBox(overlap(b, area)!, b, 0.01));
+    return fits ? tiles : [helperFrame(ni, 'background', toPage(area), { clip: true, radius: corners(area), children: tiles })];
+  }
+
+  function imageLayers(src: string, svg: string | null, t: Tiling, area: Box, toPage: (b: Box) => Box, corners: (b: Box) => IRFrame['radius'], st: Style, i: number, ni: number): IRNode[] {
+    const name = imageName({ ...nameInput(ni), src });
+    const image = (box: Box, more: Partial<IRImage>): IRImage => ({
+      id: nextId(), type: 'image', name, source: source(ni), box: toPage(box), opacity: 1, paintOrder: 0,
+      src, radius: corners(box), objectFit: 'fill', ...more,
+    });
+    const clipped = (child: IRNode) => helperFrame(ni, name, toPage(area), { clip: true, radius: corners(area), children: [child] });
+    const boxes = copies(t, area, 1);
+    if (boxes) {
+      if (boxes.length === 0) return [];
+      const [b] = boxes;
+      const shown = overlap(b, area)!;
+      const whole = sameBox(shown, b, 0.01);
+      if (svg) {
+        const node: IRSvg = {
+          id: nextId(), type: 'svg', name, source: source(ni), box: toPage(b), opacity: 1, paintOrder: 0,
+          markup: sizeSvg(svg, b.width, b.height), position: 'absolute',
+        };
+        return [whole ? node : clipped(node)];
+      }
+      if (whole) return [image(b, {})];
+      // Centred "cover" keeps its meaning in Figma when the layer is resized.
+      const sizes = splitTop(st['background-size'] || '', ',');
+      const centred = Math.abs(shown.x - b.x - (b.x + b.width - shown.x - shown.width)) < 0.5 && Math.abs(shown.y - b.y - (b.y + b.height - shown.y - shown.height)) < 0.5;
+      if (sizes[i % sizes.length] === 'cover' && centred && sameBox(shown, area)) return [image(area, { objectFit: 'cover' })];
+      return [image(shown, { crop: { x: (shown.x - b.x) / b.width, y: (shown.y - b.y) / b.height, width: shown.width / b.width, height: shown.height / b.height } })];
+    }
+    // Repeated: one layer that starts on the edge of a copy and reaches over the area.
+    const start = (first: number, size: number, repeat: boolean, from: number) => (repeat ? first + Math.floor((from - first) / size + 1e-6) * size : first);
+    const x = start(t.x, t.width, t.repeatX, area.x);
+    const y = start(t.y, t.height, t.repeatY, area.y);
+    const box = {
+      x, y,
+      width: (t.repeatX ? area.x + area.width : t.x + t.width) - x,
+      height: (t.repeatY ? area.y + area.height : t.y + t.height) - y,
+    };
+    const shown = overlap(box, area);
+    if (!shown) return [];
+    const node = image(box, { objectFit: 'auto', tile: t.width });
+    return [sameBox(shown, box, 0.01) ? node : clipped(node)];
+  }
+
+  /** Paint for text with background-clip: text. */
+  function textBackground(st: Style, li: number, ni: number): IRText['background'] {
+    const box = snap.bounds(li);
+    const paints: Paint[] = [];
+    const bg = color(st['background-color'], ni, 'background');
+    if (bg && bg.a > 0) paints.push({ type: 'solid', color: bg });
+    const img = st['background-image'];
+    for (const layer of img && img !== 'none' ? splitTop(img, ',').reverse() : []) {
+      const p = /gradient\(/.test(layer) ? parseGradient(layer, box.width, box.height, (m) => warn('gradient', m, ni)) : null;
+      if (p) paints.push(p);
+      else if (layer !== 'none') warn('background-clip-text', 'Only gradients and colours can fill text; this background is dropped', ni);
+    }
+    return paints.length && box.width > 0 && box.height > 0 ? { paints, box } : undefined;
   }
 
   function absUrl(u: string): string {
@@ -271,10 +459,24 @@ export function buildTree(input: BuildInput): BuildOutput {
     }
   }
 
+  /** The rectangle left by clip-path: inset(), for an upright element. */
+  function insetOf(st: Style, b: Box): { box: Box; radius: IRFrame['radius'] } | null {
+    const m = /^inset\(([^]*)\)$/.exec((st['clip-path'] || '').trim());
+    const t = parseTransform(st.transform)?.m;
+    if (!m || (t && (Math.abs(t[0] - 1) > 1e-6 || Math.abs(t[3] - 1) > 1e-6 || Math.abs(t[1]) > 1e-6 || Math.abs(t[2]) > 1e-6))) return null;
+    const [sides, round] = m[1].split(/\bround\b/);
+    const s = splitTop(sides.trim(), ' ');
+    const [top, right, bottom, left] = [s[0], s[1] ?? s[0], s[2] ?? s[0], s[3] ?? s[1] ?? s[0]].map((v, i) => lengthPct(v, i % 2 ? b.width : b.height));
+    if (![top, right, bottom, left].every(Number.isFinite)) return null;
+    const box = { x: b.x + left, y: b.y + top, width: b.width - left - right, height: b.height - top - bottom };
+    const r = round ? splitTop(round.split('/')[0].trim(), ' ').map((v) => Math.min(lengthPct(v, b.width) || 0, Math.max(0, box.width) / 2, Math.max(0, box.height) / 2)) : [0];
+    return { box, radius: [r[0], r[1] ?? r[0], r[2] ?? r[0], r[3] ?? r[1] ?? r[0]] };
+  }
+
   /** Common checks for properties without a Figma equivalent. */
   function unsupported(st: Style, ni: number) {
     if (st.filter && st.filter !== 'none') warn('filter', `filter "${st.filter}" is not supported`, ni);
-    if (st['clip-path'] && st['clip-path'] !== 'none') warn('clip-path', `clip-path "${st['clip-path']}" is not supported`, ni);
+    if (st['clip-path'] && st['clip-path'] !== 'none' && !insetOf(st, { x: 0, y: 0, width: 0, height: 0 })) warn('clip-path', `clip-path "${st['clip-path']}" is not supported`, ni);
     const mask = st['mask-image'] !== 'none' && st['mask-image'] ? st['mask-image'] : st['-webkit-mask-image'];
     if (mask && mask !== 'none') warn('mask', 'CSS masks are not supported', ni);
     if (st['border-image-source'] && st['border-image-source'] !== 'none') warn('border-image', 'border-image is not supported', ni);
@@ -330,7 +532,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     const geo = geometry(st, li, ni, children.length > 0);
     const { width: w, height: h } = geo.box;
     unsupported(st, ni);
-    const bg = visible ? backgroundOf(st, w, h, ni, li) : { fills: [], images: [] };
+    const bg = visible ? backgroundOf(st, ni, li) : { fills: [], layers: [] };
     const shadows = visible
       ? parseShadows(st['box-shadow'], (m) => warn('shadow', m, ni))
       : [];
@@ -374,7 +576,7 @@ export function buildTree(input: BuildInput): BuildOutput {
           ? { flexDirection: st['flex-direction'], flexWrap: st['flex-wrap'], justifyContent: st['justify-content'], alignItems: st['align-items'] }
           : {}),
       },
-      children: [...bg.images, ...children],
+      children: [...bg.layers, ...children],
     };
     if (backdropBlur !== undefined) frame.backdropBlur = backdropBlur;
     const blend = st['mix-blend-mode'];
@@ -539,7 +741,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     return 'LEFT';
   }
 
-  function makeText(pieces: Piece[], containerNi: number, alignStyle: Style | null): IRText | null {
+  function makeText(pieces: Piece[], containerNi: number, alignStyle: Style | null, background?: IRText['background']): IRText | null {
     let chars = '';
     const lines: TextLine[] = [];
     type RunAcc = Omit<TextRun, 'start' | 'end'> & { key: string; start: number; end: number };
@@ -700,6 +902,7 @@ export function buildTree(input: BuildInput): BuildOutput {
       runs: runsOut,
       textShadows,
     };
+    if (background && runsOut.some((r) => r.color.a < 1)) text.background = background;
     return text;
   }
 
@@ -711,7 +914,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     let seq = 0;
     const flush = () => {
       if (flow.length === 0) return;
-      const t = makeText(flow, ni, alignStyle);
+      const t = makeText(flow, ni, alignStyle, ctx.textBackground);
       if (t) {
         rawOrder.set(t, flowOrder);
         out.push({ node: t, order: flowOrder, seq: seq++ });
@@ -829,12 +1032,40 @@ export function buildTree(input: BuildInput): BuildOutput {
   }
 
   function buildNode(ni: number, ctx: Ctx): IRNode[] {
+    const li = snap.layout(ni);
+    const st = snap.nodeType(ni) === 1 && li !== undefined && ni !== input.rootNi ? snap.style(li) : null;
+    // A shape without area is a common way to hide text from view.
+    const polygon = /^polygon\((?:(?:evenodd|nonzero),)?([^]*)\)$/.exec(st?.['clip-path'] || '');
+    if (polygon) {
+      const points = splitTop(polygon[1], ',').map((p) => p.split(/\s+/).join(' '));
+      if (points.every((p) => p === points[0])) return [];
+    }
+    const isInset = !!st && /^inset\(/.test(st['clip-path'] || '');
+    // Clipped to nothing: hidden, whatever its transform.
+    const none = isInset ? insetOf({ ...st!, transform: 'none' }, snap.bounds(li!)) : null;
+    if (none && (none.box.width <= 0 || none.box.height <= 0)) return [];
+    const nodes = buildElement(ni, ctx);
+    const rotated = isInset && ROTATION_ATTR in snap.attrs(ni);
+    if (rotated) warn('clip-path', 'clip-path on a rotated element is not supported', ni);
+    const clip = isInset && !rotated ? insetOf(st!, snap.bounds(li!)) : null;
+    if (!clip || nodes.length === 0) return nodes;
+    const [n] = nodes;
+    const wrap = helperFrame(ni, n.name, clip.box, { clip: true, radius: clip.radius, children: nodes });
+    wrap.layoutHints.position = st!.position || 'static';
+    if (n.blendMode) {
+      wrap.blendMode = n.blendMode;
+      delete n.blendMode;
+    }
+    return [wrap];
+  }
+
+  function buildElement(ni: number, ctx: Ctx): IRNode[] {
     const t = snap.nodeType(ni);
     if (t === 11) return kids(ni).flatMap((c) => buildNode(c, ctx));
     if (t === 3) {
       const pieces: Piece[] = [];
       collect(ni, ctx, pieces);
-      const txt = makeText(pieces, snap.parent(ni), styleOfNode(snap.parent(ni)));
+      const txt = makeText(pieces, snap.parent(ni), styleOfNode(snap.parent(ni)), ctx.textBackground);
       return txt ? [txt] : [];
     }
     if (t !== 1) return [];
@@ -865,13 +1096,14 @@ export function buildTree(input: BuildInput): BuildOutput {
     const childCtx: Ctx = {
       decoration: /inline-block|inline-flex|inline-grid/.test(st.display) || /absolute|fixed/.test(st.position) ? 'NONE' : decorationOf(st, ctx.decoration),
       href: tag === 'a' && snap.attrs(ni).href ? absUrl(snap.attrs(ni).href) : ctx.href,
+      textBackground: clipsToText(st) ? textBackground(st, li, ni) : ctx.textBackground,
     };
 
     let children: IRNode[];
     if (pseudo) {
       const pieces: Piece[] = [];
       collect(ni, childCtx, pieces);
-      const txt = makeText(pieces, ni, st);
+      const txt = makeText(pieces, ni, st, childCtx.textBackground);
       children = txt ? [txt] : [];
     } else {
       children = buildChildren(ni, childCtx, st);
@@ -1057,11 +1289,32 @@ export function buildTree(input: BuildInput): BuildOutput {
   return { root, warnings, fontUses, runs: allRuns };
 }
 
+/** Intrinsic size of an SVG file: its px size, else the shape of its viewBox. */
+export function svgSize(markup: string): { width?: number; height?: number; ratio?: number } {
+  const root = /<svg\b[^>]*>/i.exec(markup)?.[0] ?? '';
+  const attr = (n: string) => new RegExp(`\\s${n}\\s*=\\s*["']([^"']*)["']`, 'i').exec(root)?.[1].trim();
+  const length = (n: string) => {
+    const v = attr(n);
+    return v && /^[\d.]+(px)?$/.test(v) ? parseFloat(v) : undefined;
+  };
+  const [, , vw, vh] = (attr('viewBox') || '').split(/[\s,]+/).map(Number);
+  const [width, height] = [length('width'), length('height')];
+  const ratio = width && height ? width / height : vw > 0 && vh > 0 ? vw / vh : undefined;
+  return {
+    ...(width || (height && ratio) ? { width: width || height! * ratio! } : {}),
+    ...(height || (width && ratio) ? { height: height || width! / ratio! } : {}),
+    ...(ratio ? { ratio } : {}),
+  };
+}
+
 /** Set width/height on a fetched SVG file's root element. */
 export function sizeSvg(markup: string, w: number, h: number): string {
+  const own = svgSize(markup);
   const cleaned = markup.replace(/<\?xml[^>]*>/, '').replace(/<!DOCTYPE[^>]*>/i, '').trim();
   return cleaned.replace(/<svg\b([^>]*)>/i, (_m, attrs: string) => {
     let a = attrs.replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*')/gi, '');
+    // Without a viewBox the drawing would keep its size inside the resized frame.
+    if (!/\sviewBox\s*=/i.test(a) && own.width && own.height) a += ` viewBox="0 0 ${own.width} ${own.height}"`;
     if (!/xmlns=/.test(a)) a += ' xmlns="http://www.w3.org/2000/svg"';
     return `<svg${a} width="${w}" height="${h}">`;
   });

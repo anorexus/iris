@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Backgrounds</title>
+<style>
+@font-face{font-family:"Inter Web";src:url(assets/inter-400.woff2) format("woff2");font-weight:400}
+body{margin:16px;width:600px;font:16px/24px "Inter Web",sans-serif;background:#fff}
+.row{display:flex;gap:16px;margin-bottom:16px}
+.b{width:100px;height:60px;background-color:#e5e7eb}
+.sprite{width:20px;height:20px;background:url(assets/sprite.png) -20px 0 no-repeat}
+.corner{background-image:url(assets/sprite.png);background-repeat:no-repeat;background-position:right 5px bottom 10px;background-size:20px}
+.top{background:url(assets/sprite.png) 0 0/cover}
+.centre{background:url(assets/sprite.png) center/cover}
+.contain{background:#e5e7eb url(assets/sprite.png) center/contain no-repeat}
+.tiled{background:url(assets/sprite.png) 0 0/20px}
+.shifted{background:url(assets/sprite.png) 5px 5px}
+.strip{background:#e5e7eb url(assets/sprite.png) 0 100%/20px repeat-x}
+.lost{background:url(assets/nothing.png)}
+.icon{padding-right:16px;color:#1d4ed8;background:url(assets/icon.svg) right center/12px no-repeat}
+.narrow{width:180px;margin:0 0 16px}
+.underline{background:linear-gradient(#000,#000) 0 100%/100% 2px no-repeat}
+.hover{background:linear-gradient(#000,#000) 0 100%/0% 2px no-repeat}
+.grid{background-image:linear-gradient(to right,#9ca3af 1px,transparent 1px),linear-gradient(#9ca3af 1px,transparent 1px);background-size:20px 20px}
+.wide{background:linear-gradient(90deg,red,blue) 0 0/200% 100%}
+.over{background:linear-gradient(transparent,#000),url(assets/sprite.png) center/cover}
+.text{font-size:32px;line-height:40px;color:transparent;background:linear-gradient(90deg,#f00,#00f);background-clip:text;-webkit-background-clip:text}
+.inset{background:#22c55e;clip-path:inset(10px 20px round 8px)}
+.point{background:#000;clip-path:polygon(0 0,0 0,0 0)}
+.data{background:url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 1\"><path d=\"M0 0h2v1H0z\" fill=\"teal\"/></svg>") center/40px no-repeat}
+.gone{background:#000;clip-path:inset(0 0 0 100%)}
+</style></head><body>
+<div class="row"><div class="sprite" id="sprite"></div><div class="b corner" id="corner"></div><div class="b top" id="top"></div><div class="b centre" id="centre"></div><div class="b contain" id="contain"></div></div>
+<div class="row"><div class="b tiled" id="tiled"></div><div class="b shifted" id="shifted"></div><div class="b strip" id="strip"></div><div class="b lost" id="lost"></div></div>
+<p class="narrow">Before <a class="icon" id="icon" href="https://example.com/">a link that runs over two lines</a> after</p>
+<div class="row"><div class="b underline" id="underline">Line</div><div class="b hover" id="hover">None</div><div class="b grid" id="grid"></div><div class="b wide" id="wide"></div><div class="b over" id="over"></div></div>
+<div class="text" id="text">Gradient <span>text</span> here</div>
+<div class="row"><div class="b inset" id="inset">Inset</div><div class="b gone" id="gone">Gone</div><div class="b point">Point</div><div class="b data" id="data"></div></div>
+</body></html>

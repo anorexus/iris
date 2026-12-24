@@ -7,7 +7,7 @@ import { fontReport } from '../packages/plugin/src/fonts';
 import { launch, captureFixture } from './browser';
 import { MAC_FONTS, MockFigma, MockNode, MockText } from './figma-mock';
 
-const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input'];
+const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input', 'stacking', 'backgrounds'];
 let browser: Browser;
 const caps = new Map<string, Capture>();
 
@@ -245,8 +245,25 @@ describe('images', () => {
     const boxes = await importInto('boxes');
     expect(images(boxes.root).map((n) => n.fills[0].scaleMode)).toEqual(['FILL']); // object-fit: cover
     const card = await importInto('card');
-    expect(images(card.root).map((n) => n.fills[0].scaleMode)).toEqual(['FILL']); // background-size: cover
+    expect(images(card.root).map((n) => n.fills[0].scaleMode)).toEqual(['CROP']); // background-size: cover, from the top left
     expect(card.res.warnings.filter((w) => w.code.startsWith('image'))).toEqual([]);
+  });
+
+  it('background crops and tiles', async () => {
+    const { root } = await importInto('backgrounds');
+    const fills = images(root).map((n) => n.fills[0]);
+    expect(fills).toContainEqual(expect.objectContaining({ scaleMode: 'CROP', imageTransform: [[0.5, 0, 0.5], [0, 0.5, 0]] }));
+    expect(fills).toContainEqual(expect.objectContaining({ scaleMode: 'TILE', scalingFactor: 0.5 })); // 40px image, 20px copies
+  });
+
+  it('gradient text gets the gradient of its element, not its own', async () => {
+    const { root } = await importInto('backgrounds');
+    const t = figmaNodes(root).find((n) => n.name.startsWith('Gradient')) as MockText;
+    const [paint] = t.at('fills', 0);
+    expect(paint.type).toBe('GRADIENT_LINEAR');
+    // The text is narrower than its 600px block, so it shows only the start of the gradient.
+    expect(paint.gradientTransform[0][0]).toBeCloseTo(t.width / 600, 6);
+    expect(paint.gradientTransform[0][2]).toBeCloseTo(0, 6);
   });
 
   it('a missing image stays a placeholder and capture says so', async () => {

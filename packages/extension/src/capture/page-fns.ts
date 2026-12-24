@@ -93,7 +93,7 @@ export function rerotate(attr: string): boolean {
 /** Fetch an image as a data URL (same-origin or CORS-enabled only). */
 export async function fetchDataUrlInPage(url: string): Promise<string | null> {
   try {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!r.ok) return null;
     const blob = await r.blob();
     return await new Promise((resolve) => {
@@ -113,7 +113,8 @@ export async function toFigmaImage(dataUrl: string): Promise<{ data: string; wid
     const img = new Image();
     img.src = dataUrl;
     await img.decode();
-    const k = Math.min(1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
+    // SVG has no pixels of its own: draw it at twice its size.
+    const k = Math.min(/^data:image\/svg/.test(dataUrl) ? 2 : 1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
     const width = Math.max(1, Math.round(img.naturalWidth * k));
     const height = Math.max(1, Math.round(img.naturalHeight * k));
     if (k === 1 && /^data:image\/(png|jpeg|gif)[;,]/.test(dataUrl)) return { data: dataUrl.slice(dataUrl.indexOf(',') + 1), width, height };
@@ -125,6 +126,22 @@ export async function toFigmaImage(dataUrl: string): Promise<{ data: string; wid
   } catch {
     return null;
   }
+}
+
+/** Natural size of each image; null when it does not load. */
+export function imageSizes(urls: string[]): Promise<([number, number] | null)[]> {
+  return Promise.all(urls.map((url) => new Promise<[number, number] | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve([img.naturalWidth, img.naturalHeight]);
+    img.onerror = () => resolve(null);
+    setTimeout(() => resolve(null), 5000);
+    img.src = url;
+  })));
+}
+
+/** Page rectangles of an inline element (`this`), one per line. */
+export function lineRects(this: Element): { x: number; y: number; width: number; height: number }[] {
+  return Array.from(this.getClientRects(), (r) => ({ x: r.x + window.scrollX, y: r.y + window.scrollY, width: r.width, height: r.height }));
 }
 
 /** Undo prepPage and remove the picker's root marker. */
@@ -292,7 +309,7 @@ export function serializeSvg(this: SVGSVGElement): SvgResult {
 /** Fetch text from the page context (fallback when the extension cannot fetch). */
 export async function fetchTextInPage(url: string): Promise<string | null> {
   try {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!r.ok) return null;
     return await r.text();
   } catch {

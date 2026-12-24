@@ -1,6 +1,6 @@
 /// <reference types="@figma/plugin-typings/plugin-api" />
 /** IR gradients and shadows -> Figma paints and effects. Pure, no figma global. */
-import type { ConicPaint, GradientStop, LinearPaint, RadialPaint, RGBA, Shadow } from '@iris/ir/types';
+import type { Box, ConicPaint, GradientStop, LinearPaint, RadialPaint, RGBA, Shadow } from '@iris/ir/types';
 
 type Gradient = LinearPaint | RadialPaint | ConicPaint;
 
@@ -91,6 +91,15 @@ const TYPES = { linear: 'GRADIENT_LINEAR', radial: 'GRADIENT_RADIAL', conic: 'GR
 
 export function gradientPaint(p: Gradient, w: number, h: number): GradientPaint {
   return { type: TYPES[p.type], gradientTransform: gradientTransform(p, w, h), gradientStops: clampStops(p.stops) };
+}
+
+/** The same gradient on a node that covers only part (`node`) of the gradient's box (`box`). */
+export function gradientWithin(p: Gradient, box: Box, node: Box): GradientPaint {
+  const paint = gradientPaint(p, box.width, box.height);
+  const [sx, sy] = [node.width / box.width, node.height / box.height];
+  const [dx, dy] = [(node.x - box.x) / box.width, (node.y - box.y) / box.height];
+  const row = ([a, b, c]: readonly [number, number, number]): [number, number, number] => [a * sx, b * sy, a * dx + b * dy + c];
+  return { ...paint, gradientTransform: [row(paint.gradientTransform[0]), row(paint.gradientTransform[1])] };
 }
 
 /** CSS lists the top shadow first; Figma draws later effects on top. */

@@ -160,11 +160,16 @@ function imageRects(width: number): Rect[] {
   const { root, screenshot } = capture!;
   const k = width / screenshot.width;
   const rects: Rect[] = [];
-  const walk = (n: IRNode) => {
-    if (n.type === 'image') rects.push({ x: (n.box.x - screenshot.x) * k, y: (n.box.y - screenshot.y) * k, width: n.box.width * k, height: n.box.height * k });
-    else if (n.type === 'frame') n.children.forEach(walk);
+  // Only the part of an image that its parents let through.
+  const walk = (n: IRNode, clip: Rect) => {
+    if (n.type !== 'image' && n.type !== 'frame') return;
+    const x = Math.max(n.box.x, clip.x);
+    const y = Math.max(n.box.y, clip.y);
+    const box = { x, y, width: Math.min(n.box.x + n.box.width, clip.x + clip.width) - x, height: Math.min(n.box.y + n.box.height, clip.y + clip.height) - y };
+    if (n.type === 'frame') n.children.forEach((c) => walk(c, n.clip ? box : clip));
+    else if (box.width > 0 && box.height > 0) rects.push({ x: (x - screenshot.x) * k, y: (y - screenshot.y) * k, width: box.width * k, height: box.height * k });
   };
-  walk(root);
+  walk(root, root.box);
   return rects;
 }
 

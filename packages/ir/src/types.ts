@@ -166,6 +166,8 @@ export type IRText = Base & {
   lines: TextLine[];
   runs: TextRun[];
   textShadows: Shadow[];
+  /** background-clip: text. Shows through runs whose colour is not opaque; paints cover `box`, bottom to top. */
+  background?: { paints: Paint[]; box: Box };
 };
 
 export type IRImage = Base & {
@@ -175,6 +177,10 @@ export type IRImage = Base & {
   alt?: string;
   radius: [number, number, number, number];
   objectFit: string;
+  /** The part of the image that fills the box, as fractions of the image. Overrides objectFit. */
+  crop?: Box;
+  /** Repeated from the top-left corner, each copy this many CSS px wide. Overrides objectFit. */
+  tile?: number;
   /** Set when absolute or fixed. */
   position?: string;
 };

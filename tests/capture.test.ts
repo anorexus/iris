@@ -204,7 +204,7 @@ describe('details', () => {
   it('broken-input: never crashes and warns about every unsupported feature', () => {
     const c = captures.get('broken-input')!;
     const codes = new Set(c.warnings.map((w) => w.code));
-    for (const code of ['filter', 'clip-path', 'mask', 'border-image', 'border-dotted', 'border-double', 'transform-skew', 'gradient', 'unsupported-color', 'background-clip-text', 'iframe', 'canvas', 'video']) {
+    for (const code of ['filter', 'clip-path', 'mask', 'border-image', 'border-dotted', 'border-double', 'transform-skew', 'gradient', 'unsupported-color', 'iframe', 'canvas', 'video']) {
       expect(codes.has(code), code).toBe(true);
     }
     for (const w of c.warnings) expect(w.selector.length).toBeGreaterThan(0);
@@ -309,5 +309,85 @@ describe('stacking and wide-gamut colours', () => {
       const p = parseColor(v)!;
       [p.r, p.g, p.b].forEach((x, k) => expect(Math.abs(x * 255 - want[i][k]), `${v} channel ${k}`).toBeLessThanOrEqual(1));
     });
+  });
+});
+
+describe('backgrounds, gradient text and clip-path', () => {
+  let c: Capture;
+  beforeAll(async () => {
+    const r = await captureFixture(browser, 'backgrounds');
+    c = r.result;
+    await r.page.close();
+  });
+  const el = (id: string) => all(c.root).find((n): n is IRFrame => n.type === 'frame' && n.source.id === id)!;
+  /** Background layers of an element, boxes relative to it. */
+  const layers = (id: string) => {
+    const f = el(id);
+    return f.children.filter((n) => n.source.id === id && n.type !== 'text').map((n) => ({ ...n, box: { ...n.box, x: n.box.x - f.box.x, y: n.box.y - f.box.y } }));
+  };
+
+  it('is valid', () => {
+    const r = validateCapture(JSON.parse(JSON.stringify(c)));
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+  });
+
+  it('crops sprites and covers, and places images that do not repeat', () => {
+    expect(layers('sprite')).toMatchObject([{ box: { x: 0, y: 0, width: 20, height: 20 }, crop: { x: 0.5, y: 0, width: 0.5, height: 0.5 } }]);
+    expect(layers('corner')).toMatchObject([{ box: { x: 75, y: 30, width: 20, height: 20 }, objectFit: 'fill' }]);
+    expect(layers('top')).toMatchObject([{ box: { width: 100, height: 60 }, crop: { x: 0, y: 0, width: 1, height: 0.6 } }]);
+    expect(layers('centre')).toMatchObject([{ box: { width: 100, height: 60 }, objectFit: 'cover' }]);
+    expect(layers('contain')).toMatchObject([{ box: { x: 20, y: 0, width: 60, height: 60 } }]);
+  });
+
+  it('repeats from the right corner', () => {
+    expect(layers('tiled')).toMatchObject([{ box: { x: 0, y: 0, width: 100, height: 60 }, tile: 20 }]);
+    expect(layers('shifted')).toMatchObject([{ type: 'frame', clip: true, box: { x: 0, y: 0, width: 100, height: 60 } }]);
+    expect(layers('strip')).toMatchObject([{ box: { x: 0, y: 40, width: 100, height: 20 }, tile: 20 }]);
+  });
+
+  it('an image that did not load leaves no placeholder', () => {
+    expect(all(c.root).some((n) => n.type === 'image' && n.src.includes('nothing'))).toBe(false);
+    expect(c.warnings.filter((w) => w.code === 'background-image')).toHaveLength(1);
+  });
+
+  it('puts an SVG icon at the end of a link that wraps', () => {
+    const link = all(c.root).find((n): n is IRFrame => n.type === 'frame' && n.source.id === 'icon')!;
+    const icon = link.children.find((n) => n.type === 'svg')!;
+    const text = link.children.find((n): n is IRText => n.type === 'text')!;
+    expect(text.lines).toHaveLength(2);
+    expect(icon.box).toMatchObject({ width: 12, height: 12 });
+    expect(icon.box.y).toBeGreaterThan(text.lines[0].y + text.lines[0].height - 1);
+    expect(icon.box.x).toBeCloseTo(text.lines[1].x + text.lines[1].width + 4, 1);
+  });
+
+  it('reads an SVG written into the stylesheet', () => {
+    expect(layers('data')).toMatchObject([{ type: 'svg', box: { x: 30, y: 20, width: 40, height: 20 } }]);
+  });
+
+  it('gradients keep their size', () => {
+    expect(layers('underline')).toMatchObject([{ box: { x: 0, y: 58, width: 100, height: 2 }, fills: [{ type: 'linear' }] }]);
+    expect(el('underline').fills).toEqual([]);
+    expect(layers('hover')).toEqual([]);
+    expect(layers('grid')).toHaveLength(8); // 5 columns and 3 rows of lines
+    expect(layers('wide')).toMatchObject([{ clip: true, children: [{ box: { width: 200 } }] }]);
+    expect(layers('over').map((n) => n.type)).toEqual(['image', 'frame']); // the gradient stays on top
+  });
+
+  it('gradient text carries its background', () => {
+    const t = byText(c, 'Gradient')!;
+    expect(t.background).toMatchObject({ box: el('text').box, paints: [{ type: 'linear', angle: 90 }] });
+    expect(el('text').fills).toEqual([]);
+    expect(byText(c, 'Before')!.background).toBeUndefined();
+  });
+
+  it('clip-path: inset() clips, and hides what it clips to nothing', () => {
+    const inset = el('inset');
+    const wrap = all(c.root).find((n): n is IRFrame => n.type === 'frame' && n.children.some((k) => k.source.id === 'inset' && k.type === 'frame'))!;
+    expect(inset.box.width).toBe(60); // the clip is found first: it stands in for the element
+    expect(inset).toMatchObject({ clip: true, radius: [8, 8, 8, 8], children: [{ box: { width: 100, height: 60 } }] });
+    expect(wrap).toBeTruthy();
+    expect(byText(c, 'Gone')).toBeUndefined();
+    expect(byText(c, 'Point')).toBeUndefined();
+    expect(c.warnings.some((w) => w.code === 'clip-path')).toBe(false);
   });
 });

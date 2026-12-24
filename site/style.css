@@ -153,6 +153,11 @@ details p{max-width:40em;padding:0 0 20px}
 .close{padding-block:clamp(96px,14vw,200px);text-align:center}
 .close h2{max-width:none;font:var(--type-display-xl-weight) var(--type-display-xl-size)/var(--type-display-xl-line) var(--type-display-xl-family)}
 .close .actions{justify-content:center}
+.policy{max-width:calc(44em + 2*var(--gut));padding:clamp(56px,8vw,112px) var(--gut) clamp(80px,10vw,144px)}
+.policy h2{margin-top:48px;font:var(--type-heading-h4-weight) var(--type-heading-h4-size)/var(--type-heading-h4-line) var(--type-heading-h4-family)}
+.policy p,.policy ul{margin-top:16px}
+.policy ul{padding-left:24px}
+.policy li+li{margin-top:8px}
 footer{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:40px 24px;padding:56px var(--gut) 40px;border-top:1px solid var(--outline-low);background:var(--background-secondary);font:var(--type-body-s-weight) var(--type-body-s-size)/var(--type-body-s-line) var(--type-body-s-family)}
 footer .brand{align-self:start;justify-self:start;gap:12px;font:var(--type-heading-h1-weight) var(--type-heading-h1-size)/var(--type-heading-h1-line) var(--type-heading-h1-family)}
 footer h3{margin-bottom:8px;font:var(--type-label-l-weight) var(--type-label-l-size)/var(--type-label-l-line) var(--type-label-l-family)}

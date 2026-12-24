@@ -264,6 +264,18 @@ it('a clipping 0px-tall body does not clip the page in full mode', async () => {
   await page.close();
 });
 
+it('never stores a password, however its type is written', async () => {
+  const page = await browser.newPage();
+  await page.setContent('<!doctype html><input type="password"><input type="PassWord"><input type="text" value="visible">');
+  for (const i of [0, 1]) await page.locator('input').nth(i).fill('hunter2secret');
+  const cdp = await page.context().newCDPSession(page);
+  const json = JSON.stringify(await capture((m, p) => cdp.send(m as never, p as never), { mode: 'full' }));
+  await page.close();
+  expect(json).toContain('visible');
+  expect(json).toContain('•'.repeat(13));
+  expect(json).not.toContain('hunter2secret');
+});
+
 describe('stacking and wide-gamut colours', () => {
   let c: Capture;
   beforeAll(async () => {

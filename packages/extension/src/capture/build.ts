@@ -1304,7 +1304,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     if (!value) return null;
     if (st['text-transform'] === 'uppercase') value = value.toUpperCase();
     else if (st['text-transform'] === 'lowercase') value = value.toLowerCase();
-    if (a.type === 'password' && !shown) value = '•'.repeat(value.length);
+    if (/^password$/i.test(a.type || '') && !shown) value = '•'.repeat(value.length);
     warn('form-control', 'Form control text position is approximated', ni, 'info');
     const b = snap.bounds(li);
     // Chrome insets the text of a menu it draws itself.

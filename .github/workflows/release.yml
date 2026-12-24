@@ -27,6 +27,11 @@ jobs:
       - run: npm ci
       - run: npm run pack
       - run: npm run typecheck
+      # Kept off the public release: this zip is only for uploading to the Chrome Web Store dashboard.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iris-chrome-store-${{ env.IRIS_VERSION }}
+          path: release/iris-chrome-store.zip
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

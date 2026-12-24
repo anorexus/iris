@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Browser } from 'playwright';
-import type { Capture, IRNode, IRText } from '../packages/ir/src';
+import { validateCapture, type Capture, type IRNode, type IRText } from '../packages/ir/src';
 import { buildCapture } from '../packages/plugin/src/builder';
 import { fontReport } from '../packages/plugin/src/fonts';
 import { launch, captureFixture } from './browser';
@@ -352,6 +352,16 @@ describe('robustness', () => {
 });
 
 describe('plugin bundle', () => {
+  it('the built-in sample is a valid capture that imports without failures', async () => {
+    const sample = JSON.parse(readFileSync(new URL('../packages/plugin/src/sample.json', import.meta.url), 'utf8'));
+    const v = validateCapture(sample);
+    expect(v.ok, v.ok ? '' : v.errors.join('\n')).toBe(true);
+    caps.set('sample', sample);
+    const { res } = await importInto('sample');
+    expect(res.failed).toBe(0);
+    expect(res.created).toBe(sample.stats.nodes);
+  });
+
   const dist = new URL('../packages/plugin/dist/', import.meta.url);
   it.skipIf(!existsSync(new URL('ui.html', dist)))('ui.html is a single self-contained file', () => {
     const html = readFileSync(new URL('ui.html', dist), 'utf8');

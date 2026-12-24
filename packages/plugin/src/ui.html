@@ -11,9 +11,9 @@
       <button class="fy-btn small" id="how" aria-expanded="false" aria-controls="howSteps">See how it works <span class="fy-glyph"><img data-icon="arrow" alt=""></span></button>
     </header>
     <ol id="howSteps" class="card steps" hidden>
-      <li>Capture a page or element with the Iris Chrome extension.</li>
-      <li>Save the capture as a JSON file.</li>
-      <li>Import it here.</li>
+      <li>Capture a page or element with the Iris extension for Chrome.</li>
+      <li>Copy the capture, or save it as a JSON file.</li>
+      <li>Paste or import it here.</li>
     </ol>
     <div class="card paste" id="drop" tabindex="0">
       <img data-icon="clipboard" alt="">
@@ -21,6 +21,13 @@
     </div>
     <p id="pickError" class="error" role="alert" hidden></p>
     <div class="divider">or import from json</div>
+    <div class="start">
+      <p class="hint">No capture yet? Make one with the Iris extension.</p>
+      <div>
+        <button class="fy-btn small" id="sample">Try a sample</button>
+        <a class="fy-btn small" href="https://anorexus.github.io/iris/#install" target="_blank" rel="noreferrer">Get the extension <span class="fy-glyph"><img data-icon="arrow" alt=""></span></a>
+      </div>
+    </div>
   </div>
   <footer>
     <button class="fy-btn is-primary" id="choose"><span class="fy-glyph"><img data-icon="import" alt=""></span>Import json</button>

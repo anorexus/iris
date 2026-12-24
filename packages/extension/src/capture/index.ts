@@ -18,7 +18,7 @@ export type CaptureOptions = {
   mode: 'full' | 'selection';
   /** Browser zoom factor (chrome.tabs.getZoom). Capture refuses anything but 1. */
   zoom?: number;
-  /** Fetch text for <img src="*.svg">; defaults to fetching inside the page. */
+  /** Fetch the text of an SVG file when the browser's resource cache has no copy; defaults to fetching inside the page. */
   fetchText?: (url: string) => Promise<string | null>;
   onProgress?: (step: string) => void;
   /** Fetch an image as a data URL when the browser's resource cache has no copy. */
@@ -74,22 +74,32 @@ const isSvgUrl = (src: string) => /\.svg$/i.test(src.split(/[?#]/)[0]) || src.st
 
 const MIME: [RegExp, string][] = [[/^iVBOR/, 'image/png'], [/^\/9j\//, 'image/jpeg'], [/^R0lGOD/, 'image/gif'], [/^UklGR/, 'image/webp']];
 
+type Loaded = (url: string) => Promise<{ content: string; base64Encoded: boolean } | null>;
+
+/** Reads files the page has already loaded, from any site, without requesting them again. */
+async function loadedResources(send: Send): Promise<Loaded> {
+  await send('Page.enable').catch(() => undefined);
+  const frameId: string | undefined = await send('Page.getResourceTree').then((r) => r.frameTree.frame.id, () => undefined);
+  return async (url) => {
+    const r = frameId && (await send('Page.getResourceContent', { frameId, url: url.split('#')[0] }).catch(() => null));
+    return r && r.content ? r : null;
+  };
+}
+
 /** The bytes of every image in the tree, taken from the page's loaded resources where possible. */
-async function collectImages(send: Send, root: IRNode, stills: Map<IRImage, number>, opts: CaptureOptions, warnings: Warning[]): Promise<Record<string, ImageAsset>> {
+async function collectImages(send: Send, loadedResource: Loaded, root: IRNode, stills: Map<IRImage, number>, opts: CaptureOptions, warnings: Warning[]): Promise<Record<string, ImageAsset>> {
   const wanted = new Map<string, string>(); // src -> selector
   walk(root, (n) => {
     if (n.type === 'image' && n.src && !stills.has(n)) wanted.set(n.src, n.source.selector);
   });
   const assets: Record<string, ImageAsset> = {};
   if (!wanted.size) return assets;
-  await send('Page.enable').catch(() => undefined);
-  const frameId: string | undefined = await send('Page.getResourceTree').then((r) => r.frameTree.frame.id, () => undefined);
   const loaded = await pool([...wanted.keys()], async (key) => {
     const { url: src, filter } = splitFilteredSrc(key);
     let url: string | null = src.startsWith('data:') ? src : null;
-    if (!url && frameId) {
-      const r = await send('Page.getResourceContent', { frameId, url: src }).catch(() => null);
-      if (r?.base64Encoded && r.content) url = `data:${MIME.find(([re]) => re.test(r.content))?.[1] ?? 'application/octet-stream'};base64,${r.content}`;
+    if (!url) {
+      const r = await loadedResource(src);
+      if (r?.base64Encoded) url = `data:${MIME.find(([re]) => re.test(r.content))?.[1] ?? 'application/octet-stream'};base64,${r.content}`;
     }
     url ??= (opts.fetchImage ? await opts.fetchImage(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchDataUrlInPage, src).catch(() => null));
     return url ? evalPage<ImageAsset | null>(send, toFigmaImage, url, filter).catch(() => null) : null;
@@ -260,6 +270,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
         return src;
       }
     };
+    const loadedResource = await loadedResources(send);
     const svgText = async (src: string): Promise<string | null> => {
       let text: string | null = null;
       if (src.startsWith('data:image/svg+xml')) {
@@ -270,7 +281,9 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
           text = data || null; // a stray % is legal in a data URL
         }
       } else {
-        text = (opts.fetchText ? await opts.fetchText(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchTextInPage, src));
+        const r = await loadedResource(src);
+        text = r && (r.base64Encoded ? new TextDecoder().decode(Uint8Array.from(atob(r.content), (c) => c.charCodeAt(0))) : r.content);
+        text ??= (opts.fetchText ? await opts.fetchText(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchTextInPage, src));
       }
       return text && /<svg[\s>]/i.test(text) ? plainColors(text) : null;
     };
@@ -379,7 +392,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     }
 
     progress('Reading images');
-    const assets = await collectImages(send, built.root, built.stills, opts, warnings);
+    const assets = await collectImages(send, loadedResource, built.root, built.stills, opts, warnings);
     for (const [node, position] of built.positions) cropToPosition(node, position, assets[node.src]);
 
     // Screenshot.

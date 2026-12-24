@@ -13,8 +13,9 @@ async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
   return tab;
 }
 
-function restricted(url = ''): boolean {
-  return /^(chrome|edge|about|chrome-extension|devtools|view-source):/.test(url) || url.startsWith('https://chromewebstore.google.com');
+/** Chrome hides the URL of pages that Iris may not touch, such as chrome://. */
+function restricted(url?: string): boolean {
+  return !url || /^(chrome|edge|about|chrome-extension|devtools|view-source):/.test(url) || url.startsWith('https://chromewebstore.google.com');
 }
 
 async function send(msg: Msg): Promise<Reply> {

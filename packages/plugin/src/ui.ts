@@ -1,4 +1,5 @@
 /** Plugin UI (iframe): file input, validation, font report, progress, result. */
+import sample from './sample.json';
 import type { Capture, IRNode, Warning } from '@iris/ir/types';
 import validate from '@iris/ir/standalone';
 import { diffPixels, type Rect } from './diff';
@@ -56,6 +57,12 @@ async function load(file: File) {
   } catch {
     return pickError('This file is not valid JSON.');
   }
+  open(data);
+}
+
+/** Check a capture and show it for review. */
+function open(data: unknown) {
+  $('pickError').hidden = true;
   const version = (data as { version?: unknown })?.version;
   if (version !== 1) return pickError(`Unsupported capture version: ${String(version)}. This plugin reads version 1.`);
   if (!validate(data)) {
@@ -259,6 +266,7 @@ document.onpaste = (e) => {
   e.preventDefault();
   load(file || new File([text!], 'clipboard.json'));
 };
+$('sample').onclick = () => open(sample);
 $('how').onclick = () => {
   const steps = $('howSteps');
   steps.hidden = !steps.hidden;

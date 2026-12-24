@@ -3,6 +3,7 @@
   "name": "Iris – HTML capture for Figma",
   "version": "0.1.0",
   "description": "Capture a page or element as an Iris capture file for the Iris plugin for Figma.",
+  "homepage_url": "https://anorexus.github.io/iris/",
   "minimum_chrome_version": "120",
   "action": {
     "default_popup": "popup.html",
@@ -21,11 +22,7 @@
   "permissions": [
     "debugger",
     "activeTab",
-    "scripting",
-    "unlimitedStorage"
-  ],
-  "host_permissions": [
-    "<all_urls>"
+    "scripting"
   ],
   "icons": {
     "16": "icons/icon-16.png",

@@ -38,7 +38,7 @@ You need Chrome 120+ and the Figma desktop app.
 
 ## Privacy
 
-There is no Iris server. A capture contains the page's text, images and a screenshot, so don't share captures of private pages.
+There is no Iris server. A capture contains the page's text, images and a screenshot, so don't share captures of private pages. Iris can only read the tab where you click its icon. See the [privacy policy](https://anorexus.github.io/iris/privacy.html).
 
 ## Development
 

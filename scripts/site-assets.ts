@@ -1,5 +1,5 @@
 /**
- * Regenerate the landing page's screenshots and demo data from the built extension and plugin.
+ * Regenerate the landing page's screenshots and demo data, and the plugin's sample capture, from the built extension and plugin.
  * Usage: npm run build && node scripts/run.mjs scripts/site-assets.ts
  */
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -51,7 +51,7 @@ const url = 'http://freya.example/'; // mapped to the local server below
 
 const ctx = await chromium.launchPersistentContext('', {
   channel: 'chromium', headless: true, viewport: { width: 960, height: 638 }, colorScheme: 'dark',
-  args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, `--host-resolver-rules=MAP freya.example:80 127.0.0.1:${port}`],
+  args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, '--enable-unsafe-extension-debugging', `--host-resolver-rules=MAP freya.example:80 127.0.0.1:${port}`],
 });
 try {
   const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
@@ -66,11 +66,17 @@ try {
   await popup.evaluate(() => document.fonts.ready);
   await shot(popup, 'popup');
 
-  const run = (type: 'capture-full' | 'start-picker') =>
-    popup.evaluate(async ([t, u]) => {
+  const cdp = await ctx.browser()!.newBrowserCDPSession();
+  const run = async (type: 'capture-full' | 'start-picker') => {
+    // Click the toolbar icon on the sample page: Iris can only touch a tab after that.
+    await page.bringToFront();
+    const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+    await cdp.send('Extensions.triggerAction' as never, { id: new URL(ext).host, targetId: targetInfos.find((t) => t.url === url)!.targetId } as never);
+    return popup.evaluate(async ([t, u]) => {
       const tab = (await chrome.tabs.query({})).find((x) => x.url === u)!;
       return chrome.runtime.sendMessage({ type: t, tabId: tab.id });
     }, [type, url]);
+  };
 
   const opened = ctx.waitForEvent('page', (p) => p.url().endsWith('/viewer.html'));
   await run('capture-full');
@@ -83,12 +89,20 @@ try {
   const file = (await dl.path())!;
   const capture = JSON.parse(await readFile(file, 'utf8')) as Capture;
 
+  // The plugin's "Try a sample" button imports this.
+  await writeFile(path.join(ROOT, 'packages/plugin/src/sample.json'), JSON.stringify(capture));
+
+  // Captures and shot() disturb the page's emulated size.
+  const refit = async () => {
+    await page.bringToFront();
+    await page.setViewportSize({ width: 961, height: 638 });
+    await page.setViewportSize({ width: 960, height: 638 });
+    await page.waitForFunction(() => innerWidth === 960 && innerHeight === 638);
+  };
+  await refit();
   // After the capture: shot() disturbs the page's viewport size.
   await shot(page, 'demo');
-  await page.bringToFront();
-  await page.setViewportSize({ width: 961, height: 638 });
-  await page.setViewportSize({ width: 960, height: 638 });
-  await page.waitForFunction(() => innerWidth === 960 && innerHeight === 638);
+  await refit();
   await run('start-picker');
   await page.waitForSelector('iris-picker', { state: 'attached' });
   const box = (await page.locator('.category').boundingBox())!;

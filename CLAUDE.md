@@ -7,8 +7,8 @@ Current phase: **Phase 3 (precision) complete and approved.** Image import added
 - `npm run build`: regenerate the IR JSON schema + standalone validator, build the extension (`packages/extension/dist`) and the plugin (`packages/plugin/dist`)
 - `npm test`: all Vitest suites (capture uses installed Chrome via CDP; the extension e2e needs a build)
 - `npm run typecheck`
-- `npm run pack`: build, then write `release/iris-alpha.zip` (local only). Publishing is automatic: every push to `main` runs `.github/workflows/release.yml`, which creates a GitHub Release `vMAJOR.MINOR.PATCH` (patch auto-incremented; bump major/minor in `packages/extension/static/manifest.json`). The landing page links to the latest release asset
-- `node scripts/run.mjs scripts/site-assets.ts`: regenerate the landing page's screenshots, fonts and `site/layers.js` from the built extension
+- `npm run pack`: build, then write `release/iris-alpha.zip` and `release/iris-chrome-store.zip` (extension only, for the Chrome Web Store dashboard; CI keeps it as a workflow artifact). Local only. Publishing is automatic: every push to `main` runs `.github/workflows/release.yml`, which creates a GitHub Release `vMAJOR.MINOR.PATCH` (patch auto-incremented; bump major/minor in `packages/extension/static/manifest.json`). The landing page links to the latest release asset
+- `node scripts/run.mjs scripts/site-assets.ts`: regenerate the landing page's screenshots, fonts and `site/layers.js`, and the plugin's `src/sample.json`, from the built extension
 - `node scripts/run.mjs scripts/capture-fixture.ts <fixture> [selector]`: write `test-output/<fixture>.json`
 - `node scripts/run.mjs scripts/export-captures.ts [fixture…]`: write importable captures to `test-output/captures/`
 - `node scripts/run.mjs scripts/results.ts`: print the per-fixture results table for `tests/results.md`
@@ -23,6 +23,7 @@ Current phase: **Phase 3 (precision) complete and approved.** Image import added
 - `fixtures/`: test pages; `tests/`: Vitest suites and snapshots; `tests/results.md`: results per phase
 
 ## Conventions
+- The extension has no host permissions: it works only on the tab whose toolbar icon was clicked (`activeTab`). Read page files through CDP (`Page.getResourceContent`), not `fetch` in the worker. Keep `site/privacy.html` true when permissions or data handling change.
 - TypeScript strict. Never round coordinates or sizes.
 - Unsupported features: emit a `Warning` (code, message, CSS selector, severity), never throw for one node.
 - IR coordinates are absolute page CSS px. Fills are bottom to top. Children are in paint order.

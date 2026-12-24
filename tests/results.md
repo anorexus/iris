@@ -82,3 +82,12 @@ Visual check of steps 2 and 3 in Figma: pending, manual. Use `fixtures/autolayou
 Text taller than its frame is centred over it, and text up to 1px outside its frame is moved inside. Layers painted out of order (a sticky header) are put back in reading order when that cannot show. Layers that overlap others or stick out become absolute children, and the rest is laid out. Captures record when an image or SVG is absolute. A gradient on a box with no area no longer fails the layer.
 
 Same five pages, captured again and mocked: 3687 of 3878 frames with children have auto layout. Of 846 with two or more children in the flow, 637 (75%) keep all of them in the flow, 25 pin some in place and 147 have one left in the flow, mostly layers stacked on each other; 37 keep exact positions. Largest frame shift over a whole page: 0.5px. No layer fails to build.
+
+## Live sites: gradients, paint order, colours (2026-12-24)
+
+Captured 22 popular sites at 1440px and rebuilt each in Chrome following the plugin's rules (not real Figma). Fixed:
+- **Gradients:** `calc()` stops, boxes with no area, radial sizes with `at`, and `in oklab` directions. Apple, MDN and Tailwind captures failed validation before; all 22 are valid now.
+- **Paint order:** overlapping siblings are ordered by what they paint where they meet, so an element raised from inside a sibling stays visible. Negative z-index layers go under their context's content.
+- **Colours:** `oklch`, `oklab`, `lab`, `lch`, `hsl`, `hwb`, Display P3, linear sRGB and XYZ are converted to sRGB (clipped), also in SVG markup.
+
+Known limits: when a sibling must be both above and below another, its own order decides. Gradients blend in sRGB.

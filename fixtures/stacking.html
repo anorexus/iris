@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Stacking</title>
+<style>
+body{margin:0;font:16px/24px sans-serif}
+section{position:relative;width:300px;height:100px}
+.cover{position:absolute;inset:0;background:#fde68a}
+.raised{position:relative;z-index:2}
+.wide{background:oklch(0.7 0.1 200);color:lab(50 40 -20)}
+.calc{height:40px;background:linear-gradient(to right in oklab,oklch(0.7 0.1 200) calc(100% - 32px),transparent)}
+.flat{height:0;background:radial-gradient(100% 33% at 0% 100%,#000 0%,#fff)}
+.dots{height:40px;background:radial-gradient(oklab(0.5 0 0 / 0.5) 1px,transparent 0)}
+</style></head><body>
+<!-- The copy is raised from inside a wrapper that is not raised itself. -->
+<section id="nested"><div class="copy"><div><p class="raised">Nested raised</p></div></div><div class="cover"></div></section>
+<!-- No raised element: the cover hides the text. -->
+<section id="plain"><div class="copy"><p>Plain below</p></div><div class="cover"></div></section>
+<!-- Below and above at once: the wrapper's own order decides, and nothing is lost. -->
+<section id="split"><div class="copy" style="background:#bfdbfe"><p class="raised">Split</p></div><div class="cover"></div></section>
+<!-- A negative z-index stays below the text of its stacking context. -->
+<section id="negative" style="isolation:isolate"><div class="copy"><p>Above</p></div><div class="cover" style="z-index:-1"></div></section>
+<div class="wide">Wide <svg width="20" height="20"><rect width="20" height="20" fill="oklch(0.7 0.1 200)"/></svg></div>
+<div class="calc"></div><div class="flat"><b>flat</b></div><div class="dots"></div>
+</body></html>

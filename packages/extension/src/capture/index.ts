@@ -4,7 +4,7 @@
  */
 import { IR_VERSION, type Capture, type FontUse, type ImageAsset, type IRNode, type Warning } from '@iris/ir/types';
 import { buildTree, fontSpecOf } from './build';
-import { firstFamily } from './css';
+import { firstFamily, plainColors } from './css';
 import { fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
 import { ROTATION_ATTR, Snap, STYLE_PROPS } from './snapshot';
 
@@ -170,7 +170,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
         for (let p = snap.parent(i); p >= 0; p = snap.parent(p)) if (snap.nodeType(p) === 1 && snap.tag(p) === 'svg') nested = true;
         if (nested) continue;
         const r = await callOn<SvgResult>(send, snap.backendId(i), serializeSvg);
-        svgs.set(snap.backendId(i), r);
+        svgs.set(snap.backendId(i), r && { ...r, markup: plainColors(r.markup) });
       } else if (tag === 'img') {
         const src = snap.rareString('currentSourceURL', i) || snap.attrs(i).src || '';
         if (!/\.svg(\?|#|$)/i.test(src.split('?')[0]) && !src.startsWith('data:image/svg+xml')) continue;
@@ -187,7 +187,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
         } else {
           text = (opts.fetchText ? await opts.fetchText(abs).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchTextInPage, abs));
         }
-        svgImages.set(snap.backendId(i), text && /<svg[\s>]/i.test(text) ? text : null);
+        svgImages.set(snap.backendId(i), text && /<svg[\s>]/i.test(text) ? plainColors(text) : null);
       }
     }
 

@@ -31,7 +31,89 @@ function num(s: string, pctScale = 1): number {
   return parseFloat(s);
 }
 
-/** Parse a computed colour. Returns null for colour spaces we cannot convert exactly. */
+type Triple = [number, number, number];
+const mul = (m: number[], [x, y, z]: Triple): Triple => [m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** The sRGB transfer function, mirrored for negative values. */
+const encode = (v: number) => Math.sign(v) * (Math.abs(v) <= 0.0031308 ? 12.92 * Math.abs(v) : 1.055 * Math.abs(v) ** (1 / 2.4) - 0.055);
+const decode = (v: number) => Math.sign(v) * (Math.abs(v) <= 0.04045 ? Math.abs(v) / 12.92 : ((Math.abs(v) + 0.055) / 1.055) ** 2.4);
+
+// Matrices from CSS Color 4.
+const XYZ_TO_RGB = [3.2409699419045226, -1.537383177570094, -0.4986107602930034, -0.9692436362808796, 1.8759675015077202, 0.04155505740717559, 0.05563007969699366, -0.20397695888897652, 1.0569715142428786];
+const D50_TO_D65 = [0.955473421488075, -0.02309845494876471, 0.06325924320057072, -0.0283697093338637, 1.0099953980813041, 0.021041441191917323, 0.012314014864481998, -0.020507649298898964, 1.330365926242124];
+const P3_TO_XYZ = [0.4865709486482162, 0.26566769316909306, 0.1982172852343625, 0.2289745640697488, 0.6917385218365064, 0.079286914093745, 0, 0.04511338185890264, 1.043944368900976];
+
+function oklabToLinear([l, a, b]: Triple): Triple {
+  const [x, y, z] = mul([1, 0.3963377774, 0.2158037573, 1, -0.1055613458, -0.0638541728, 1, -0.0894841775, -1.291485548], [l, a, b]);
+  return mul([4.0767416621, -3.3077115913, 0.2309699292, -1.2684380046, 2.6097574011, -0.3413193965, -0.0041960863, -0.7034186147, 1.7076147010], [x ** 3, y ** 3, z ** 3]);
+}
+
+function labToLinear([l, a, b]: Triple): Triple {
+  const fy = (l + 16) / 116;
+  const f = (t: number) => (t ** 3 > 216 / 24389 ? t ** 3 : (116 * t - 16) / (24389 / 27));
+  const xyz: Triple = [f(fy + a / 500) * (0.3457 / 0.3585), l > 8 ? fy ** 3 : l / (24389 / 27), f(fy - b / 200) * ((1 - 0.3457 - 0.3585) / 0.3585)];
+  return mul(XYZ_TO_RGB, mul(D50_TO_D65, xyz));
+}
+
+/** hsl() and hwb(): Chrome keeps these as written when a channel is "none". */
+function parseHue(s: string): RGBA | null {
+  const m = /^(hsla?|hwb)\(([^()]*)\)$/.exec(s);
+  if (!m) return null;
+  const [h, p, q, alpha] = m[2].split(/[\s,/]+/).filter(Boolean);
+  if (q === undefined) return null;
+  const hue = ((num(h) % 360) + 360) % 360;
+  // Percentages may be written without the sign.
+  const [x, y] = [p, q].map((t) => clamp01(num(t.replace('%', '')) / 100));
+  const hsl = (sat: number, l: number) => [0, 8, 4].map((n) => {
+    const k = (n + hue / 30) % 12;
+    return l - sat * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  });
+  const [r, g, b] = m[1] !== 'hwb' ? hsl(x, y) : x + y >= 1 ? [0, 0, 0].map(() => x / (x + y)) : hsl(1, 0.5).map((c) => c * (1 - x - y) + x);
+  const a = alpha === undefined ? 1 : clamp01(num(alpha));
+  return [r, g, b, a].every(Number.isFinite) ? { r, g, b, a } : null;
+}
+
+/** Wide-gamut colour functions, converted to sRGB. Colours outside sRGB are clipped per channel. */
+function parseWideColor(s: string): RGBA | null {
+  const m = /^(oklab|oklch|lab|lch|color)\(([^()]*)\)$/.exec(s);
+  if (!m) return null;
+  const [body, alpha] = m[2].split('/');
+  const toks = body.trim().split(/\s+/);
+  const space = m[1] === 'color' ? toks.shift()! : m[1];
+  if (toks.length !== 3) return null;
+  const ok = space.startsWith('ok');
+  const polar = space.endsWith('lch');
+  const isLab = polar || space.endsWith('lab');
+  // What 100% stands for in each channel.
+  const scale: Triple = !isLab ? [1, 1, 1] : ok ? [1, 0.4, polar ? 360 : 0.4] : [100, polar ? 150 : 125, polar ? 360 : 125];
+  const v = toks.map((t, i) => num(t, scale[i])) as Triple;
+  if (polar) {
+    const h = (v[2] * Math.PI) / 180;
+    [v[1], v[2]] = [v[1] * Math.cos(h), v[1] * Math.sin(h)];
+  }
+  let linear: Triple;
+  if (isLab) linear = ok ? oklabToLinear(v) : labToLinear(v);
+  else if (space === 'srgb-linear') linear = v;
+  else if (space === 'display-p3') linear = mul(XYZ_TO_RGB, mul(P3_TO_XYZ, v.map(decode) as Triple));
+  else if (space === 'xyz' || space === 'xyz-d65') linear = mul(XYZ_TO_RGB, v);
+  else if (space === 'xyz-d50') linear = mul(XYZ_TO_RGB, mul(D50_TO_D65, v));
+  else return null;
+  const [r, g, b] = linear.map((c) => clamp01(encode(c)));
+  const a = alpha === undefined ? 1 : clamp01(num(alpha));
+  return [r, g, b, a].every(Number.isFinite) ? { r, g, b, a } : null;
+}
+
+/** Rewrite wide-gamut colours as rgb(), for SVG markup (Figma's reader is not a CSS engine). */
+export function plainColors(markup: string): string {
+  return markup.replace(/\b(?:oklab|oklch|lab|lch|color|hsla?|hwb)\([^()]*\)/g, (t) => {
+    const c = parseColor(t);
+    if (!c) return t;
+    const rgb = [c.r, c.g, c.b].map((x) => Math.round(x * 255)).join(', ');
+    return c.a === 1 ? `rgb(${rgb})` : `rgba(${rgb}, ${c.a})`;
+  });
+}
+
+/** Parse a computed colour as sRGB. Returns null for colour spaces we cannot convert. */
 export function parseColor(input: string | undefined): RGBA | null {
   if (!input) return null;
   const s = input.trim().toLowerCase();
@@ -55,9 +137,9 @@ export function parseColor(input: string | undefined): RGBA | null {
   if (m) {
     const [rgb, alpha] = m[1].split('/');
     const [r, g, b] = rgb.trim().split(/\s+/).map((p) => num(p));
-    return { r, g, b, a: alpha !== undefined ? num(alpha) : 1 };
+    return { r: clamp01(r), g: clamp01(g), b: clamp01(b), a: alpha !== undefined ? num(alpha) : 1 };
   }
-  return null;
+  return parseHue(s) ?? parseWideColor(s);
 }
 
 /** Parse a px length. Returns NaN for anything else. */
@@ -69,14 +151,50 @@ export function px(s: string | undefined): number {
   return NaN;
 }
 
-/** Length or percentage resolved against `basis`. */
+/** calc(), min(), max() and clamp() over px, % and plain numbers. NaN for anything else. */
+function evalMath(s: string, basis: number): number {
+  const toks = s.match(/[a-z]+\(|[\d.]+(?:e[-+]?\d+)?(?:px|%)?|[-+*/(),]|\S/gi) || [];
+  let i = 0;
+  const sum = (): number => {
+    let v = product();
+    while (toks[i] === '+' || toks[i] === '-') v = toks[i++] === '+' ? v + product() : v - product();
+    return v;
+  };
+  const product = (): number => {
+    let v = value();
+    while (toks[i] === '*' || toks[i] === '/') v = toks[i++] === '*' ? v * value() : v / value();
+    return v;
+  };
+  const value = (): number => {
+    const t = toks[i++] ?? '';
+    if (t === '-') return -value();
+    if (t === '+') return value();
+    if (t.endsWith('(')) {
+      const args = [sum()];
+      while (toks[i] === ',') i++, args.push(sum());
+      if (toks[i++] !== ')') return NaN;
+      if (t === '(' || t === 'calc(') return args.length === 1 ? args[0] : NaN;
+      if (t === 'min(') return Math.min(...args);
+      if (t === 'max(') return Math.max(...args);
+      if (t === 'clamp(' && args.length === 3) return Math.max(args[0], Math.min(args[1], args[2]));
+      return NaN;
+    }
+    if (!/^[\d.]+(e[-+]?\d+)?(px|%)?$/i.test(t)) return NaN;
+    return t.endsWith('%') ? (parseFloat(t) / 100) * basis : parseFloat(t);
+  };
+  const v = sum();
+  return i === toks.length ? v : NaN;
+}
+
+/** Length, percentage or calc() resolved against `basis`. */
 export function lengthPct(s: string, basis: number): number {
   const t = s.trim();
+  if (/^(calc|min|max|clamp)\(/.test(t)) return evalMath(t, basis);
   if (t.endsWith('%')) return (parseFloat(t) / 100) * basis;
   return px(t);
 }
 
-const COLOR_RE = /^(rgba?\(|color\(|#|transparent$|currentcolor$|[a-z]+$)/i;
+const COLOR_RE = /^((?!calc|min|max|clamp)[a-z-]+\(|#|transparent$|currentcolor$|[a-z]+$)/i;
 const isColorToken = (t: string) => COLOR_RE.test(t) && !/^-?[\d.]/.test(t) && t !== 'inset';
 
 /** box-shadow / text-shadow. `unsupported` gets a reason when a shadow is dropped. */
@@ -163,6 +281,10 @@ function parseStops(parts: string[], toFraction: (t: string) => number, warn: (w
     for (const pt of posToks) raw.push({ color, pos: toFraction(pt) });
   }
   if (raw.length === 0) return null;
+  if (raw.some((s) => s.pos !== undefined && !Number.isFinite(s.pos))) {
+    warn('unsupported gradient stop position');
+    return null;
+  }
   // CSS fix-up: first defaults to 0, last to 1, positions are monotonic, gaps distributed evenly.
   if (raw[0].pos === undefined) raw[0].pos = 0;
   if (raw[raw.length - 1].pos === undefined) raw[raw.length - 1].pos = 1;
@@ -179,6 +301,9 @@ function parseStops(parts: string[], toFraction: (t: string) => number, warn: (w
   return raw.map((s) => ({ position: s.pos!, color: s.color }));
 }
 
+/** Fraction of a gradient line; a box with no area has no line to measure against. */
+const fraction = (v: number, length: number) => (length > 0 ? v / length : Number.isNaN(v) ? NaN : 0);
+
 function parsePosition(toks: string[], w: number, h: number): { x: number; y: number } {
   // Computed values serialize as "x y" (keywords or lengths/percentages).
   const kw: Record<string, number> = { left: 0, top: 0, center: 0.5, right: 1, bottom: 1 };
@@ -188,12 +313,12 @@ function parsePosition(toks: string[], w: number, h: number): { x: number; y: nu
   if (vals.length === 1) {
     const t = vals[0];
     if (t === 'top' || t === 'bottom') y = kw[t];
-    else x = t in kw ? kw[t] : lengthPct(t, w) / w;
+    else x = t in kw ? kw[t] : fraction(lengthPct(t, w), w);
   } else if (vals.length >= 2) {
     let [a, b] = vals;
     if (a === 'top' || a === 'bottom') [a, b] = [b, a];
-    x = a in kw ? kw[a] : lengthPct(a, w) / w;
-    y = b in kw ? kw[b] : lengthPct(b, h) / h;
+    x = a in kw ? kw[a] : fraction(lengthPct(a, w), w);
+    y = b in kw ? kw[b] : fraction(lengthPct(b, h), h);
   }
   return { x, y };
 }
@@ -209,8 +334,16 @@ export function parseGradient(layer: string, w: number, h: number, warn: (w: str
   const kind = m[2];
   const args = splitTop(m[3], ',');
   if (args.length === 0) return null;
+  // "to right in oklab": keep the direction, blend in sRGB.
+  const space = /(?:^|\s)in [a-z0-9-]+(?: (?:shorter|longer|increasing|decreasing) hue)?/;
+  if (space.test(args[0])) {
+    warn('gradient colour interpolation spaces are not supported');
+    args[0] = args[0].replace(space, '').trim();
+    if (!args[0]) args.shift();
+    if (args.length === 0) return null;
+  }
   const first = args[0];
-  const firstIsStop = splitTop(first, ' ').some(isColorToken) && !/^(to |from |at |circle|ellipse|closest|farthest|in )/.test(first);
+  const firstIsStop = isColorToken(splitTop(first, ' ')[0]) && !/^(to |from |at |circle|ellipse|closest|farthest)/.test(first);
 
   if (kind === 'linear') {
     let angle = 180;
@@ -218,11 +351,10 @@ export function parseGradient(layer: string, w: number, h: number, warn: (w: str
       const a = sideAngle(first, w, h);
       if (a !== null) angle = a;
       else if (/^-?[\d.]+(deg|rad|grad|turn)$/.test(first)) angle = angleDeg(first);
-      else if (/^in /.test(first)) warn('gradient colour interpolation spaces are not supported');
     }
     const rad = (angle * Math.PI) / 180;
     const len = Math.abs(w * Math.sin(rad)) + Math.abs(h * Math.cos(rad));
-    const stops = parseStops(firstIsStop ? args : args.slice(1), (t) => lengthPct(t, len) / len, warn);
+    const stops = parseStops(firstIsStop ? args : args.slice(1), (t) => fraction(lengthPct(t, len), len), warn);
     return stops ? { type: 'linear', angle, stops } : null;
   }
 
@@ -267,7 +399,13 @@ export function parseGradient(layer: string, w: number, h: number, warn: (w: str
       rx = fx * k;
       ry = fy * k;
     }
-    const stops = parseStops(firstIsStop ? args : args.slice(1), (t) => lengthPct(t, rx) / rx, warn);
+    const stops = parseStops(firstIsStop ? args : args.slice(1), (t) => fraction(lengthPct(t, rx), rx), warn);
+    if (![rx, ry, pos.x, pos.y].every(Number.isFinite)) {
+      warn('unsupported radial gradient size or position');
+      return null;
+    }
+    // A shape with no size paints only its last colour.
+    if (stops && (rx <= 0 || ry <= 0)) return { type: 'solid', color: stops[stops.length - 1].color };
     return stops ? { type: 'radial', shape, center: pos, radius: { x: rx, y: ry }, stops } : null;
   }
 
@@ -282,9 +420,13 @@ export function parseGradient(layer: string, w: number, h: number, warn: (w: str
   }
   const stops = parseStops(
     firstIsStop ? args : args.slice(1),
-    (t) => (t.endsWith('%') ? parseFloat(t) / 100 : angleDeg(t) / 360),
+    (t) => (/^-?[\d.]+%$/.test(t) ? parseFloat(t) / 100 : /^-?[\d.]/.test(t) ? angleDeg(t) / 360 : lengthPct(t, 1)),
     warn,
   );
+  if (![from, pos.x, pos.y].every(Number.isFinite)) {
+    warn('unsupported conic gradient angle or position');
+    return null;
+  }
   return stops ? { type: 'conic', from, center: pos, stops } : null;
 }
 

@@ -61,6 +61,32 @@ export function buildTree(input: BuildInput): BuildOutput {
   const selectorCache = new Map<number, string>();
   let idCounter = 0;
 
+  /** Chrome's paint order of each layer's own paint. */
+  const rawOrder = new WeakMap<IRNode, number>();
+
+  /**
+   * Paint order of a node. Chrome numbers a negative z-index layer after its stacking context, whose
+   * number the context's own content shares; the layer paints below that content, so it goes just under.
+   */
+  function orderOf(ni: number): number {
+    const raw = (i: number) => snap.paintOrder(snap.layout(i));
+    const up = (i: number) => {
+      let p = snap.parent(i);
+      while (p >= 0 && snap.layout(p) === undefined) p = snap.parent(p);
+      return p;
+    };
+    let order = raw(ni);
+    for (let i = ni; i >= 0; i = up(i)) {
+      const li = snap.layout(i);
+      if (li === undefined || snap.nodeType(i) !== 1 || !(parseFloat(snap.style(li)['z-index']) < 0)) continue;
+      let context = up(i);
+      if (context < 0 || raw(context) === raw(i)) continue; // z-index has no effect here
+      while (context >= 0 && raw(context) >= raw(i)) context = up(context);
+      if (context >= 0) order = raw(context) - 0.5 + order * 1e-7;
+    }
+    return order;
+  }
+
   const nextId = () => `n${++idCounter}`;
 
   function selector(ni: number): string {
@@ -686,19 +712,24 @@ export function buildTree(input: BuildInput): BuildOutput {
     const flush = () => {
       if (flow.length === 0) return;
       const t = makeText(flow, ni, alignStyle);
-      if (t) out.push({ node: t, order: flowOrder, seq: seq++ });
+      if (t) {
+        rawOrder.set(t, flowOrder);
+        out.push({ node: t, order: flowOrder, seq: seq++ });
+      }
       flow = [];
     };
     let flowOrder = 0;
     for (const c of kids(ni)) {
       if (mergeable(c)) {
-        if (flow.length === 0) flowOrder = snap.paintOrder(snap.layout(ni));
+        if (flow.length === 0) flowOrder = orderOf(ni);
         collect(c, ctx, flow);
         continue;
       }
       flush();
       for (const n of buildNode(c, ctx)) {
-        out.push({ node: n, order: snap.paintOrder(snap.layout(c)), seq: seq++ });
+        if (snap.layout(c) !== undefined) rawOrder.set(n, orderOf(c));
+        // Children of display: contents bring their own order.
+        out.push({ node: n, order: rawOrder.get(n) ?? 0, seq: seq++ });
       }
     }
     flush();
@@ -724,6 +755,42 @@ export function buildTree(input: BuildInput): BuildOutput {
     return e;
   }
 
+  type Painted = { x0: number; y0: number; x1: number; y1: number; order: number };
+
+  /** Everything a node paints, clipped as it shows on the page. */
+  function painted(n: IRNode, fallback: number, clip = { x0: -Infinity, y0: -Infinity, x1: Infinity, y1: Infinity }, out: Painted[] = []): Painted[] {
+    if (n.opacity === 0) return out;
+    const order = rawOrder.get(n) ?? fallback;
+    const cut = (b: Omit<Painted, 'order'>) => ({ x0: Math.max(b.x0, clip.x0), y0: Math.max(b.y0, clip.y0), x1: Math.min(b.x1, clip.x1), y1: Math.min(b.y1, clip.y1) });
+    const box = cut({ x0: n.box.x, y0: n.box.y, x1: n.box.x + n.box.width, y1: n.box.y + n.box.height });
+    if (n.type !== 'frame' || framePaints(n)) {
+      // With its shadow, but without its children.
+      const own = n.type === 'frame' ? cut(extent({ ...n, clip: true })) : box;
+      if (own.x1 > own.x0 && own.y1 > own.y0) out.push({ ...own, order });
+    }
+    if (n.type === 'frame') for (const c of n.children) painted(c, order, n.clip ? box : clip, out);
+    return out;
+  }
+
+  /**
+   * Which of two siblings goes on top: > 0 for b, < 0 for a, 0 when they do not touch.
+   * A raised element can sit deep inside a sibling that is not raised itself, so this compares what
+   * each one paints, where they meet. When neither order is right, the siblings' own order decides.
+   */
+  function onTop(a: { paint: Painted[]; order: number }, b: { paint: Painted[]; order: number }): number {
+    let up = false;
+    let down = false;
+    for (const p of a.paint) {
+      for (const q of b.paint) {
+        if (Math.min(p.x1, q.x1) - Math.max(p.x0, q.x0) <= 0.01 || Math.min(p.y1, q.y1) - Math.max(p.y0, q.y0) <= 0.01) continue;
+        if (p.order <= q.order) up = true;
+        else down = true;
+        if (up && down) return a.order <= b.order ? 1 : -1;
+      }
+    }
+    return up ? 1 : down ? -1 : 0;
+  }
+
   /**
    * Order siblings for painting. Chrome's paint order (stacking layers) wins only where
    * siblings overlap; otherwise document order is kept so the layer list reads like the code.
@@ -732,7 +799,8 @@ export function buildTree(input: BuildInput): BuildOutput {
     const n = items.length;
     if (n < 2) return items.map((i) => i.node);
     if (n > 400) return [...items].sort((a, b) => a.order - b.order || a.seq - b.seq).map((i) => i.node);
-    const ext = items.map((i) => extent(i.node));
+    const own = items.map((i) => ({ order: i.order, paint: painted(i.node, i.order) }));
+    const ext = own.map(({ paint }) => paint.reduce((e, p) => ({ x0: Math.min(e.x0, p.x0), y0: Math.min(e.y0, p.y0), x1: Math.max(e.x1, p.x1), y1: Math.max(e.y1, p.y1) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }));
     const indeg = new Array(n).fill(0);
     const edges: number[][] = Array.from({ length: n }, () => []);
     for (let i = 0; i < n; i++) {
@@ -740,20 +808,22 @@ export function buildTree(input: BuildInput): BuildOutput {
         const a = ext[i];
         const b = ext[j];
         const overlap = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.01 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.01;
-        if (!overlap) continue;
-        const [lo, hi] = items[i].order <= items[j].order ? [i, j] : [j, i];
+        const top = overlap ? onTop(own[i], own[j]) : 0;
+        if (top === 0) continue;
+        const [lo, hi] = top > 0 ? [i, j] : [j, i];
         edges[lo].push(hi);
         indeg[hi]++;
       }
     }
     const result: IRNode[] = [];
-    const ready = new Set<number>();
-    for (let i = 0; i < n; i++) if (indeg[i] === 0) ready.add(i);
-    while (ready.size) {
-      const i = Math.min(...ready);
-      ready.delete(i);
+    const left = new Set(items.keys());
+    while (left.size) {
+      // Three siblings can each cover the next in a circle; then the lowest goes first.
+      const free = [...left].find((i) => indeg[i] <= 0);
+      const i = free ?? [...left].reduce((a, b) => (items[b].order < items[a].order ? b : a));
+      left.delete(i);
       result.push(items[i].node);
-      for (const j of edges[i]) if (--indeg[j] === 0) ready.add(j);
+      for (const j of edges[i]) indeg[j]--;
     }
     return result;
   }

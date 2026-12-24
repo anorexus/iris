@@ -3,6 +3,7 @@ import type { Browser } from 'playwright';
 import { validateCapture, type Capture, type IRNode, type IRText, type IRFrame, type IRSvg } from '../packages/ir/src';
 import { launch, captureFixture } from './browser';
 import { capture } from '../packages/extension/src/capture';
+import { parseColor } from '../packages/extension/src/capture/css';
 
 const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input'];
 
@@ -261,4 +262,52 @@ it('a clipping 0px-tall body does not clip the page in full mode', async () => {
   const body = c.root.type === 'frame' ? c.root.children[0] : undefined;
   expect(body).toMatchObject({ clip: false, box: { height: 0 } });
   await page.close();
+});
+
+describe('stacking and wide-gamut colours', () => {
+  let c: Capture;
+  beforeAll(async () => {
+    const r = await captureFixture(browser, 'stacking');
+    c = r.result;
+    await r.page.close();
+  });
+  const section = (id: string) => all(c.root).find((n): n is IRFrame => n.source.id === id)!;
+  const last = (id: string) => section(id).children.at(-1)!.source.classes[0];
+
+  it('keeps an element raised from inside a sibling above what it covers', () => {
+    expect(last('nested')).toBe('copy');
+    expect(last('plain')).toBe('cover');
+    expect(last('split')).toBe('cover');
+    expect(last('negative')).toBe('copy');
+    for (const id of ['nested', 'plain', 'split', 'negative']) expect(section(id).children).toHaveLength(2);
+  });
+
+  it('is valid with calc() stops, boxes without height and wide-gamut colours', () => {
+    const r = validateCapture(JSON.parse(JSON.stringify(c)));
+    if (!r.ok) throw new Error(r.errors.join('\n'));
+    expect(c.warnings.filter((w) => w.code === 'unsupported-color')).toEqual([]);
+    expect(all(c.root).find((n): n is IRSvg => n.type === 'svg')!.markup).not.toContain('oklch');
+  });
+
+  it('converts colours as Chrome paints them', async () => {
+    const colors = [
+      'oklch(0.7 0.1 200)', 'oklch(0.9796 0.0016 67.01)', 'oklab(0.129999 -0.00404751 -0.027702)', 'lab(47.7841 -0.393182 -10.0268)', 'lab(50 40 -20)',
+      'lch(61.803 1.2 272)', 'lch(10.149 0.689 272)', 'lch(50 30 120)', 'color(display-p3 0.5 0.4 0.3)', 'color(srgb-linear 0.2 0.5 0.1)', 'color(xyz 0.3 0.3 0.3)', 'color(xyz-d50 0.3 0.3 0.3)', 'lab(5 1 1)',
+      'hsl(none 40% 30%)', 'hsl(210 60% 40%)', 'hwb(none 20% 30%)', 'hwb(120 20% 30%)', 'hwb(40 70% 60%)',
+    ];
+    const page = await browser.newPage();
+    const want = await page.evaluate((list) => {
+      const g = document.createElement('canvas').getContext('2d')!;
+      return list.map((v) => {
+        g.fillStyle = v;
+        g.fillRect(0, 0, 1, 1);
+        return [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+      });
+    }, colors);
+    await page.close();
+    colors.forEach((v, i) => {
+      const p = parseColor(v)!;
+      [p.r, p.g, p.b].forEach((x, k) => expect(Math.abs(x * 255 - want[i][k]), `${v} channel ${k}`).toBeLessThanOrEqual(1));
+    });
+  });
 });

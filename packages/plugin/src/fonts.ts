@@ -131,6 +131,20 @@ function candidates(families: string[]): string[] {
     .flatMap((f) => GENERIC[f.toLowerCase()] ?? [f]);
 }
 
+const STYLE_WORDS = /^([\s-]*(extra|ultra|semi|demi|hairline|thin|light|regular|normal|book|medium|bold|black|heavy|italic|oblique))+$/;
+
+/**
+ * The page's own name for a rendered family that has style words added to it. Chrome names a variable font after
+ * its default instance: "Manrope" is reported as "Manrope ExtraLight Medium". When the CSS asks for the full name
+ * (as with "Arial Black", Arial), it is a family of its own.
+ */
+function baseFamily(family: string, cssFamily = ''): string | undefined {
+  const full = family.toLowerCase();
+  const asked = candidates(cssFamily.split(','));
+  if (asked.some((name) => name.toLowerCase() === full)) return undefined;
+  return asked.find((name) => full.startsWith(`${name.toLowerCase()} `) && STYLE_WORDS.test(full.slice(name.length)));
+}
+
 export function matchFont(
   wanted: FontRef,
   index: FontIndex,
@@ -138,7 +152,7 @@ export function matchFont(
 ): { font: FigmaFont; status: FontStatus; note: string } {
   const italic = wanted.style !== 'normal';
   const describe = `${wanted.family} ${wanted.weight}${italic ? ' italic' : ''}`;
-  const fam = index.get(wanted.family.toLowerCase());
+  const fam = index.get(wanted.family.toLowerCase()) ?? index.get(baseFamily(wanted.family, opts.cssFamily)?.toLowerCase() ?? '');
   if (fam) {
     const s = chooseStyle(fam.styles, wanted.weight, italic);
     const exact = s.weight === wanted.weight && s.italic === italic;

@@ -29,6 +29,18 @@ describe('font matching', () => {
     expect(m).toMatchObject({ font: { family: 'Verdana', style: 'Bold' }, status: 'missing' });
     expect(matchFont({ family: 'Nope', weight: 400, style: 'normal' }, idx)).toMatchObject({ font: { family: 'Inter', style: 'Regular' }, status: 'missing' });
   });
+  it('recognises a variable font that Chrome names after its default instance', () => {
+    const fonts = indexFonts(['Light', 'Regular', 'Medium'].flatMap((style) => [{ family: 'Manrope', style }, { family: 'Space Grotesk', style }]).concat(MAC_FONTS));
+    const match = (family: string, weight: number, cssFamily?: string) => matchFont({ family, weight, style: 'normal' }, fonts, { cssFamily });
+    expect(match('Manrope ExtraLight Medium', 500, 'Manrope, sans-serif')).toEqual({ font: { family: 'Manrope', style: 'Medium' }, status: 'exact', note: '' });
+    expect(match('Manrope ExtraLight', 400, 'Manrope, sans-serif')).toMatchObject({ font: { style: 'Regular' }, status: 'exact' });
+    expect(match('Space Grotesk Light Light', 300, '"Space Grotesk", sans-serif')).toMatchObject({ font: { family: 'Space Grotesk', style: 'Light' }, status: 'exact' });
+    expect(match('Manrope ExtraLight Bold', 700, 'Manrope')).toMatchObject({ font: { family: 'Manrope' }, status: 'substitute' });
+    // A different family that only starts with the same words is still missing.
+    expect(match('Manrope Display', 400, 'Manrope')).toMatchObject({ status: 'missing' });
+    const noBlack = indexFonts(MAC_FONTS.filter((x) => x.family !== 'Arial Black'));
+    expect(matchFont({ family: 'Arial Black', weight: 400, style: 'normal' }, noBlack, { cssFamily: '"Arial Black", Arial' })).toMatchObject({ font: { family: 'Arial' }, status: 'missing' });
+  });
   it('maps generic families to a concrete font of the same kind', () => {
     // Chrome reports a textarea's default font as the generic "monospace".
     expect(matchFont({ family: 'monospace', weight: 400, style: 'normal' }, idx, { cssFamily: 'monospace' }).font).toEqual({ family: 'Menlo', style: 'Regular' });

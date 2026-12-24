@@ -32,9 +32,9 @@ You need Chrome 120+ and the Figma desktop app.
 ## Limits
 
 - **Works:** text, links, images, SVG, borders, shadows, gradients, rotation, opacity.
-- **Approximate:** missing fonts, some image crops, oval corners, form field text, 3D transforms.
+- **Approximate:** missing fonts, some image crops, oval corners, form field text, 3D transforms. Video, canvas, iframes, checkboxes and sliders come in as still pictures.
 - **Optional:** auto layout for rows, columns, wrapped rows and grids, with hug and fill. Turn it on before you click **Proceed**.
-- **Not yet:** video, canvas, iframes, skew, flips, masks, clip-path, most filters, gradient text, repeating gradients.
+- **Not yet:** skew, flips, masks other than SVG icons, clip-path shapes other than `inset()`, drop-shadow filters, repeating gradients.
 
 ## Privacy
 

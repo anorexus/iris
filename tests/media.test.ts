@@ -1,0 +1,121 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Browser, Page } from 'playwright';
+import { validateCapture, type Capture, type IRFrame, type IRImage, type IRNode, type IRText } from '../packages/ir/src';
+import { captureFixture, launch } from './browser';
+import { filterColor, mapSvgColors, parseFilter } from '../packages/extension/src/capture/filters';
+import { buildCapture } from '../packages/plugin/src/builder';
+import { fontReport } from '../packages/plugin/src/fonts';
+import { MAC_FONTS, MockFigma } from './figma-mock';
+
+let browser: Browser;
+let page: Page;
+let c: Capture;
+let before = '';
+const all = (n: IRNode): IRNode[] => [n, ...(n.type === 'frame' ? n.children.flatMap(all) : [])];
+const el = (id: string) => all(c.root).find((n) => n.source.id === id);
+const text = (s: string) => all(c.root).find((n): n is IRText => n.type === 'text' && n.characters === s);
+/** RGBA of a pixel of an asset, by fraction of its size. */
+const pixel = (src: string, x: number, y: number) => page.evaluate(async ([d, x, y]) => {
+  const i = new Image();
+  i.src = `data:image/png;base64,${d}`;
+  await i.decode();
+  const cv = document.createElement('canvas');
+  cv.width = i.width;
+  cv.height = i.height;
+  const g = cv.getContext('2d')!;
+  g.drawImage(i, 0, 0);
+  return [...g.getImageData(Math.floor(i.width * (x as number)), Math.floor(i.height * (y as number)), 1, 1).data];
+}, [c.assets![src].data, x, y] as const);
+
+beforeAll(async () => {
+  browser = await launch();
+  const plain = await browser.newPage({ viewport: { width: 1024, height: 768 } });
+  await plain.goto(new URL('../fixtures/media.html', import.meta.url).href);
+  before = await plain.evaluate(() => document.documentElement.outerHTML);
+  await plain.close();
+  ({ page, result: c } = await captureFixture(browser, 'media'));
+}, 60_000);
+afterAll(async () => browser?.close());
+
+describe('media fixture', () => {
+  it('is valid, builds, and leaves the page as it was', async () => {
+    const r = validateCapture(JSON.parse(JSON.stringify(c)));
+    expect(r.ok ? [] : r.errors).toEqual([]);
+    const res = await buildCapture(new MockFigma(MAC_FONTS) as any, c, { fonts: new Map(fontReport(c, MAC_FONTS).map((e) => [e.key, e.font])) });
+    expect(res.failed).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.outerHTML)).toBe(before);
+  });
+
+  it('photographs canvas and iframe on a clear background', async () => {
+    const canvas = el('canvas') as IRImage;
+    expect(canvas.src).toMatch(/^iris-still:/);
+    expect(await pixel(canvas.src, 0.25, 0.5)).toEqual([0, 102, 204, 255]);
+    expect((await pixel(canvas.src, 0.9, 0.5))[3]).toBe(0);
+    const frame = el('frame') as IRImage;
+    expect(await pixel(frame.src, 0.25, 0.5)).toEqual([0, 102, 51, 255]);
+    expect(await pixel(frame.src, 0.75, 0.5)).toEqual([255, 204, 0, 255]);
+  });
+
+  it('keeps ancestor opacity out of the picture, and leaves hidden media out', async () => {
+    expect(await pixel((el('dim') as IRImage).src, 0.5, 0.5)).toEqual([255, 0, 0, 255]);
+    expect(el('unseen')).toBeUndefined();
+    expect(el('clear')?.opacity).toBe(0);
+    expect(el('hiddenimg')).toBeUndefined();
+    expect(el('hiddensvg')).toBeUndefined();
+    expect(text('Screen reader')).toBeUndefined();
+  });
+
+  it('draws native checkboxes and radios', () => {
+    for (const id of ['check', 'radio']) expect(c.assets![(el(id) as IRImage).src]).toBeTruthy();
+  });
+
+  it('turns an SVG mask over a plain colour into a coloured SVG', () => {
+    const mask = el('mask') as IRFrame;
+    expect(mask.fills).toEqual([]);
+    expect(mask.children).toMatchObject([{ type: 'svg' }]);
+    expect((mask.children[0] as any).markup).toContain('rgb(204, 0, 51)');
+    const pseudo = (el('pseudo') as IRFrame).children[0] as IRFrame;
+    expect((pseudo.children[0] as any).markup).toContain('rgb(0, 80, 200)');
+    expect(c.warnings.filter((w) => w.code === 'mask').map((w) => w.selector)).toEqual(['div#fade']);
+  });
+
+  it('reads placeholders, chosen options and default labels', () => {
+    expect(text('Email address')!.runs[0].color).toMatchObject({ r: 200 / 255, a: 0.5 });
+    expect(text('Typed')).toBeTruthy();
+    expect(text('Not shown')).toBeUndefined();
+    for (const s of ['Your message', 'Second choice', 'Menu text', 'Submit']) expect(text(s), s).toBeTruthy();
+  });
+
+  it('applies colour filters, blur and transparent underlines', async () => {
+    const [fill] = (el('gray') as IRFrame).fills as any[];
+    expect(fill.color.r).toBeCloseTo(0.2126, 3);
+    expect(fill.color.g).toBeCloseTo(0.2126, 3);
+    expect((el('white') as IRFrame).fills).toMatchObject([{ color: { r: 1, g: 1, b: 1 } }]);
+    expect((el('blur') as IRFrame).blur).toBe(4);
+    expect(c.assets![(el('sprite') as IRImage).src]).toBeTruthy();
+    expect(text('No line')!.runs[0].decoration).toBe('NONE');
+  });
+
+  it('keeps padding and borders of images, and object-position', () => {
+    const pad = el('pad') as IRFrame;
+    expect(pad).toMatchObject({ type: 'frame', box: { width: 60 }, borders: { top: { width: 2 } }, children: [{ type: 'image', box: { width: 36, height: 36 } }] });
+    expect(el('svgpad')!.box).toMatchObject({ width: 24, height: 24 });
+    expect((el('svgpad') as any).markup).toMatch(/width="24"/);
+    expect((el('pos') as IRImage).crop).toEqual({ x: 0, y: 0, width: 1, height: 0.5 });
+  });
+
+  it('loads lazy images', () => {
+    expect(c.assets![(el('lazy') as IRImage).src]).toBeTruthy();
+  });
+});
+
+describe('filters', () => {
+  it('parses functions and ignores those that do nothing', () => {
+    expect(parseFilter('blur(0px) grayscale(0) drop-shadow(rgba(0, 0, 0, 0.1) 0px 4px 3px)')).toMatchObject({ css: '', steps: [], blur: 0, rest: ['drop-shadow(rgba(0, 0, 0, 0.1) 0px 4px 3px)'] });
+    expect(filterColor({ r: 0.2, g: 0.4, b: 0.6, a: 0.5 }, parseFilter('invert(1)').steps)).toEqual({ r: 0.8, g: 0.6, b: 0.4, a: 0.5 });
+  });
+  it('recolours SVG attributes, styles and default black', () => {
+    const out = mapSvgColors('<svg><style>.a{fill:#fff;stroke:none}</style><path stroke="black"/><g fill="none"/></svg>', () => ({ r: 1, g: 0, b: 0, a: 1 }));
+    expect(out).toBe('<svg fill="rgb(255, 0, 0)"><style>.a{fill:rgb(255, 0, 0);stroke:none}</style><path stroke="rgb(255, 0, 0)"/><g fill="none"/></svg>');
+  });
+});

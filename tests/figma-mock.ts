@@ -415,6 +415,7 @@ function frame(api: MockFigma): any {
   const n = new MockNode('FRAME', api);
   n.props.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 } }]; // Figma's default white fill
   n.props.clipsContent = true; // Figma's default
+  n.props.effects = [];
   n.props.layoutMode = 'NONE';
   n.props.strokesIncludedInLayout = true; // default since July 2026
   return new Proxy(n, {

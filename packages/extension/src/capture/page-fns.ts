@@ -17,8 +17,8 @@ export type PageInfo = {
   visualScale: number;
 };
 
-/** Pause animations/transitions, wait for fonts, optionally scroll to top. */
-export async function prepPage(scrollToTop: boolean): Promise<PageInfo> {
+/** Pause animations/transitions, load lazy images, wait for fonts, optionally scroll to top. */
+export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<PageInfo> {
   const w = window as any;
   const anims = (document as any).getAnimations ? (document as any).getAnimations() : [];
   w.__irisPaused = anims.filter((a: any) => a.playState === 'running');
@@ -29,6 +29,23 @@ export async function prepPage(scrollToTop: boolean): Promise<PageInfo> {
   document.documentElement.appendChild(style);
   w.__irisScroll = [window.scrollX, window.scrollY];
   if (scrollToTop) window.scrollTo(0, 0);
+  // Images still waiting to be scrolled to would be missing from the screenshot, and can move the layout.
+  const scope = scrollToTop ? document : document.querySelector(`[${rootAttr}]`);
+  const lazy = Array.from(scope?.querySelectorAll<HTMLImageElement>('img[loading=lazy]') ?? []);
+  if (scope instanceof HTMLImageElement && scope.loading === 'lazy') lazy.push(scope);
+  // A large image that has loaded can still be blank in a screenshot until it is decoded.
+  const images = Array.from(scope?.querySelectorAll('img') ?? []);
+  w.__irisDecoding = images.map((i) => [i, i.getAttribute('decoding')]);
+  for (const i of images) i.decoding = 'sync';
+  w.__irisLazy = lazy.filter((i) => !i.complete && i.getClientRects().length > 0);
+  if (w.__irisLazy.length) {
+    const loaded = w.__irisLazy.map((i: HTMLImageElement) => new Promise((r) => {
+      i.addEventListener('load', r, { once: true });
+      i.addEventListener('error', r, { once: true });
+      i.loading = 'eager';
+    }));
+    await Promise.race([Promise.all(loaded), new Promise((r) => setTimeout(r, 5000))]);
+  }
   try {
     await (document as any).fonts.ready;
   } catch {
@@ -82,8 +99,8 @@ export function unrotate(attr: string): number {
 export function rerotate(attr: string): boolean {
   const w = window as any;
   for (const [el, style] of w.__irisRotated || []) {
-    if (style === null) el.removeAttribute('style');
-    else el.setAttribute('style', style);
+    if (el.getAttribute('style') !== null && style === null) el.removeAttribute('style'); // reading it first makes Chrome drop it fully
+    else if (style !== null) el.setAttribute('style', style);
     el.removeAttribute(attr);
   }
   w.__irisRotated = null;
@@ -108,7 +125,7 @@ export async function fetchDataUrlInPage(url: string): Promise<string | null> {
 }
 
 /** Keep PNG/JPEG/GIF up to 4096px as they are; redraw anything else (WebP, AVIF, too large) as PNG. */
-export async function toFigmaImage(dataUrl: string): Promise<{ data: string; width: number; height: number } | null> {
+export async function toFigmaImage(dataUrl: string, filter = ''): Promise<{ data: string; width: number; height: number } | null> {
   try {
     const img = new Image();
     img.src = dataUrl;
@@ -117,11 +134,13 @@ export async function toFigmaImage(dataUrl: string): Promise<{ data: string; wid
     const k = Math.min(/^data:image\/svg/.test(dataUrl) ? 2 : 1, 4096 / Math.max(img.naturalWidth, img.naturalHeight));
     const width = Math.max(1, Math.round(img.naturalWidth * k));
     const height = Math.max(1, Math.round(img.naturalHeight * k));
-    if (k === 1 && /^data:image\/(png|jpeg|gif)[;,]/.test(dataUrl)) return { data: dataUrl.slice(dataUrl.indexOf(',') + 1), width, height };
+    if (k === 1 && !filter && /^data:image\/(png|jpeg|gif)[;,]/.test(dataUrl)) return { data: dataUrl.slice(dataUrl.indexOf(',') + 1), width, height };
     const c = document.createElement('canvas');
     c.width = width;
     c.height = height;
-    c.getContext('2d')!.drawImage(img, 0, 0, width, height);
+    const g = c.getContext('2d')!;
+    if (filter) g.filter = filter;
+    g.drawImage(img, 0, 0, width, height);
     return { data: c.toDataURL('image/png').split(',')[1], width, height };
   } catch {
     return null;
@@ -155,6 +174,13 @@ export function restorePage(rootAttr: string): boolean {
     }
   });
   w.__irisPaused = null;
+  for (const i of w.__irisLazy || []) i.loading = 'lazy';
+  w.__irisLazy = null;
+  for (const [i, value] of w.__irisDecoding || []) {
+    if (value === null) i.removeAttribute('decoding');
+    else i.setAttribute('decoding', value);
+  }
+  w.__irisDecoding = null;
   document.getElementById('__iris_capture_style')?.remove();
   if (w.__irisScroll) window.scrollTo(w.__irisScroll[0], w.__irisScroll[1]);
   document.querySelectorAll('[' + rootAttr + ']').forEach((el) => el.removeAttribute(rootAttr));
@@ -209,6 +235,58 @@ export function fontFaceSources(): FontFaceSrc[] {
     }
   }
   return out;
+}
+
+export type ControlText = { text: string; placeholder: boolean; opacity: number; style: Record<string, string> };
+
+/** Text a form control (`this`) shows that the snapshot does not hold: placeholder, chosen option, default label. */
+export function controlText(this: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement): ControlText | null {
+  const el = this as any;
+  const read = (cs: CSSStyleDeclaration) => {
+    const style: Record<string, string> = { '-webkit-text-fill-color': cs.color };
+    for (const p of ['color', 'font-family', 'font-size', 'font-weight', 'font-style', 'letter-spacing', 'text-transform']) style[p] = cs.getPropertyValue(p);
+    return style;
+  };
+  if (el.tagName === 'SELECT') {
+    if (el.multiple || el.size > 1) return null;
+    const text = el.selectedOptions[0]?.label?.replace(/\s+/g, ' ').trim();
+    return text ? { text, placeholder: false, opacity: 1, style: read(getComputedStyle(el)) } : null;
+  }
+  if (/^(submit|reset)$/.test(el.type)) {
+    return el.hasAttribute('value') ? null : { text: el.type === 'submit' ? 'Submit' : 'Reset', placeholder: false, opacity: 1, style: read(getComputedStyle(el)) };
+  }
+  if (!el.placeholder || !el.matches(':placeholder-shown')) return null;
+  const cs = getComputedStyle(el, '::placeholder');
+  if (cs.display === 'none' || cs.visibility !== 'visible' || !(parseFloat(cs.opacity) > 0)) return null;
+  return { text: el.placeholder, placeholder: true, opacity: parseFloat(cs.opacity), style: read(cs) };
+}
+
+/** Hide all but `this`, for a picture of it alone on a clear background. */
+export function showAlone(this: HTMLElement): boolean {
+  const w = window as any;
+  if (!document.getElementById('__iris_still_style')) {
+    const style = document.createElement('style');
+    style.id = '__iris_still_style';
+    // Filters stay: an ancestor's filter shows in the picture.
+    style.textContent = '*,*::before,*::after,*::backdrop{visibility:hidden!important;opacity:1!important;mix-blend-mode:normal!important;transition:none!important}html,body{background:transparent!important}';
+    document.documentElement.appendChild(style);
+  }
+  w.__irisAlone = [this, this.getAttribute('style')];
+  for (const [p, v] of [['visibility', 'visible'], ['opacity', '1'], ['mix-blend-mode', 'normal'], ['transition', 'none'], ['box-shadow', 'none']]) this.style.setProperty(p, v, 'important');
+  return true;
+}
+
+/** Undo showAlone; `done` also brings the rest of the page back. */
+export function showAll(done: boolean): boolean {
+  const w = window as any;
+  if (w.__irisAlone) {
+    const [el, style] = w.__irisAlone;
+    if (el.getAttribute('style') !== null && style === null) el.removeAttribute('style'); // reading it first makes Chrome drop it fully
+    else if (style !== null) el.setAttribute('style', style);
+    w.__irisAlone = null;
+  }
+  if (done) document.getElementById('__iris_still_style')?.remove();
+  return true;
 }
 
 export type SvgResult = { markup: string; title: string; hasText: boolean; unresolvedUse: number };
@@ -295,7 +373,11 @@ export function serializeSvg(this: SVGSVGElement): SvgResult {
     use.replaceWith(g);
   }
   clone.querySelectorAll('[data-iris-remove], style, script, foreignObject').forEach((e) => e.remove());
-  const rect = root.getBoundingClientRect();
+  const box = root.getBoundingClientRect();
+  const own = getComputedStyle(root);
+  const edges = (a: string, b: string) => [`padding-${a}`, `padding-${b}`, `border-${a}-width`, `border-${b}-width`].reduce((s, p) => s + (parseFloat(own.getPropertyValue(p)) || 0), 0);
+  // The drawing fills the content box.
+  const rect = { width: Math.max(0, box.width - edges('left', 'right')), height: Math.max(0, box.height - edges('top', 'bottom')) };
   clone.setAttribute('xmlns', NS);
   clone.setAttribute('width', String(rect.width));
   clone.setAttribute('height', String(rect.height));

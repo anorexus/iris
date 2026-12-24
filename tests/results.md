@@ -103,3 +103,31 @@ Same method, 33 live pages: all valid, no layer fails to build. `fixtures/backgr
 Known limits: gradients repeated more than 64 times are approximated by one; other `clip-path` shapes are not supported. Captures now use new optional fields (`crop`, `tile`, `background`), which an older plugin rejects.
 
 Visual check in Figma: pending, manual.
+
+## Live sites: stills, form text, masks, filters (2026-12-24)
+
+Same method (rebuilt in Chrome, not real Figma). 20 new sites, then the 12 lowest of the earlier ones again. All captures valid, no layer fails to build. The match score of the test runner had been broken since the previous round (it always said 100); the numbers below are from the repaired one, which confirms 100% for `fixtures/backgrounds.html`.
+
+| Site | Before | After | | Site | Before | After |
+|---|---|---|---|---|---|---|
+| NASA | 65.9 | 98.5 | | Stripe | 76.2 | 98.3 |
+| Asana | 78.5 | 91.1 | | Slack | 76.9 | 98.1 |
+| GitLab | 80.0 | 98.2 | | Discord | 79.4 | 99.1 |
+| Mozilla | 83.9 | 97.3 | | Anthropic | 80.0 | 97.6 |
+| Astro | 88.7 | 93.5 | | Shopify | 80.4 | 92.8 |
+| Cloudflare | 89.2 | 98.8 | | CNN | 82.8 | 98.9 |
+| Svelte | 89.4 | 98.4 | | Webflow | 84.9 | 96.4 |
+| Atlassian | 93.4 | 98.8 | | Booking | 86.0 | 98.1 |
+
+Pages change between runs, so part of a difference can come from the page itself.
+
+- **Stills:** video, canvas, iframes and native checkboxes, radios, ranges and colour fields are photographed alone on a clear background.
+- **Lazy images** are loaded, and all images decoded, before the layout and the screenshot are taken.
+- **Form text:** placeholders, the chosen option of a menu and default button labels.
+- **Masks:** a plain colour behind one SVG mask becomes a coloured SVG.
+- **Filters:** colour functions are applied to colours, SVGs and images, also from a parent; `blur()` becomes a layer blur.
+- **Also:** padding, borders and shadows of images and SVGs, `object-position` with `cover`, transparent underlines, hidden images, legacy `clip: rect()`.
+
+Known limits: other masks (gradients, PNG), `drop-shadow()`, `clip-path` polygons, `repeating-*` gradients, the arrow of native menus. Images are stored as PNG when the page uses WebP or AVIF, so files can be large (NASA about 97 MB). Captures use a new optional field (`blur`), which an older plugin rejects.
+
+Visual check in Figma: pending, manual. Use `fixtures/media.html`.

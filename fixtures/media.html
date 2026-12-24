@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>Media, controls, masks and filters</title>
+<style>
+body{margin:20px;font:16px Arial;background:#eef}
+.row{display:flex;gap:16px;margin-bottom:16px;align-items:center}
+canvas,iframe{border:0;display:block}
+.icon{width:32px;height:32px;background:#c03;-webkit-mask:url(assets/icon.svg) center/contain no-repeat;mask:url(assets/icon.svg) center/contain no-repeat}
+#pseudo::before{content:"";display:block;width:24px;height:24px;background:rgb(0,80,200);mask:url(assets/icon.svg) 0 0/100% 100%}
+#fade{width:80px;height:32px;background:#080;mask:linear-gradient(#000,transparent)}
+input,select,textarea{font:16px Arial;box-sizing:border-box;border:1px solid #666;background:#fff;margin:0}
+#ph{width:180px;height:36px;padding:0 10px}
+#ph::placeholder{color:rgb(200,0,0);opacity:.5}
+#area{width:180px;height:60px;padding:6px;resize:none}
+#sel{width:140px;height:36px;padding:0 8px;appearance:none;border-radius:0}
+#menu{width:140px;height:30px}
+.box{width:60px;height:40px;background:rgb(255,0,0);color:#fff}
+.hide{visibility:hidden}
+a{color:#00c;text-decoration:underline;text-decoration-color:transparent}
+.sr{position:absolute;clip:rect(0,0,0,0)}
+#pad{width:60px;height:60px;padding:10px;border:2px solid #333;background:#fff;box-sizing:border-box}
+#svgpad{width:40px;height:40px;padding:8px;box-sizing:border-box}
+#pos{width:40px;height:20px;object-fit:cover;object-position:50% 0}
+</style>
+<div class="row"><canvas id="canvas" width="120" height="60"></canvas>
+<iframe id="frame" width="120" height="60" srcdoc="<body style='margin:0;background:#fc0'><div style='width:60px;height:60px;background:#063'></div>"></iframe>
+<div style="opacity:.5"><canvas id="dim" width="60" height="60"></canvas></div>
+<canvas id="unseen" class="hide" width="60" height="60"></canvas><canvas id="clear" style="opacity:0" width="60" height="60"></canvas></div>
+<div class="row"><div class="icon" id="mask"></div><div id="pseudo"></div><div id="fade"></div></div>
+<div class="row"><input id="ph" placeholder="Email address"><input id="typed" value="Typed" placeholder="Not shown"><textarea id="area" placeholder="Your message"></textarea></div>
+<div class="row"><select id="sel"><option>One<option selected>Second choice</select><select id="menu"><option>Menu text</select><input type="checkbox" id="check" checked><input type="radio" id="radio"><input type="submit" id="submit"></div>
+<div class="row"><div class="box" id="gray" style="filter:grayscale(1)">gray</div><div class="box" id="white" style="filter:brightness(0) invert(1)"></div><img id="inv" src="assets/icon.svg" width="32" height="32" style="filter:invert(1)"><img id="sprite" src="assets/sprite.png" width="40" height="40" style="filter:hue-rotate(90deg)"><div class="box" id="blur" style="filter:blur(4px)"></div></div>
+<div class="row"><img id="hiddenimg" class="hide" src="assets/sprite.png" width="20" height="20"><svg id="hiddensvg" class="hide" width="20" height="20"><rect width="20" height="20"/></svg><a id="plain" href="#">No line</a><span class="sr" id="sr">Screen reader</span>
+<img id="pad" src="assets/sprite.png"><svg id="svgpad" viewBox="0 0 24 24"><rect width="24" height="24" fill="#a0f"/></svg><img id="pos" src="assets/sprite.png"></div>
+<div style="height:3000px"></div><img id="lazy" loading="lazy" src="assets/sprite.png" width="40" height="40">
+<script>
+for (const [id, c] of [['canvas', '#06c'], ['dim', '#f00'], ['unseen', '#000'], ['clear', '#000']]) { const g = document.getElementById(id).getContext('2d'); g.fillStyle = c; g.fillRect(10, 10, 40, 40); }
+</script>

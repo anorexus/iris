@@ -90,6 +90,8 @@ export type Base = {
   box: Box;
   opacity: number;
   blendMode?: string;
+  /** filter: blur(), as a standard deviation in px. */
+  blur?: number;
   /** 2D matrix [a, b, c, d, e, f] around transformOrigin; box is the untransformed box. */
   transform?: number[];
   /** Transform origin in CSS px relative to the box. */
@@ -172,7 +174,7 @@ export type IRText = Base & {
 
 export type IRImage = Base & {
   type: 'image';
-  /** Original URL; empty for placeholders of canvas/video/iframe. */
+  /** Key into Capture.assets: the original URL, or an `iris-still:` key for a picture of a canvas, video, iframe or native control. */
   src: string;
   alt?: string;
   radius: [number, number, number, number];

@@ -328,6 +328,10 @@
         "blendMode": {
           "type": "string"
         },
+        "blur": {
+          "description": "filter: blur(), as a standard deviation in px.",
+          "type": "number"
+        },
         "borders": {
           "additionalProperties": false,
           "properties": {
@@ -459,6 +463,10 @@
         "blendMode": {
           "type": "string"
         },
+        "blur": {
+          "description": "filter: blur(), as a standard deviation in px.",
+          "type": "number"
+        },
         "box": {
           "$ref": "#/definitions/Box"
         },
@@ -497,7 +505,7 @@
           "$ref": "#/definitions/Source"
         },
         "src": {
-          "description": "Original URL; empty for placeholders of canvas/video/iframe.",
+          "description": "Key into Capture.assets: the original URL, or an `iris-still:` key for a picture of a canvas, video, iframe or native control.",
           "type": "string"
         },
         "tile": {
@@ -568,6 +576,10 @@
       "properties": {
         "blendMode": {
           "type": "string"
+        },
+        "blur": {
+          "description": "filter: blur(), as a standard deviation in px.",
+          "type": "number"
         },
         "box": {
           "$ref": "#/definitions/Box"
@@ -668,6 +680,10 @@
         },
         "blendMode": {
           "type": "string"
+        },
+        "blur": {
+          "description": "filter: blur(), as a standard deviation in px.",
+          "type": "number"
         },
         "box": {
           "$ref": "#/definitions/Box"

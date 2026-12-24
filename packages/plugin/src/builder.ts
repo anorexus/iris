@@ -424,6 +424,8 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
       if (mode) f.blendMode = mode;
       else warn('blend-unsupported', `Blend mode "${ir.blendMode}" has no Figma equivalent`, ir);
     }
+    // As for backdrop blur, Figma's radius is twice the standard deviation.
+    if (ir.blur) f.effects = [...f.effects, { type: 'LAYER_BLUR', blurType: 'NORMAL', radius: ir.blur * 2, visible: true }];
     if (!ir.transform) return;
     const [a, b, c, d, e, g] = ir.transform;
     if (!isRotation(ir.transform)) {

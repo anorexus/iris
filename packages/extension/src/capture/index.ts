@@ -2,11 +2,12 @@
  * capture(): drive CDP to produce an Iris IR capture.
  * Works with any CDP transport: chrome.debugger in the extension, Playwright CDPSession in tests.
  */
-import { IR_VERSION, type Capture, type FontUse, type Box, type ImageAsset, type IRNode, type Warning } from '@iris/ir/types';
-import { backgroundUrls, buildTree, fontSpecOf } from './build';
-import { firstFamily, plainColors } from './css';
-import { fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSizes, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
-import { ROTATION_ATTR, Snap, STYLE_PROPS } from './snapshot';
+import { IR_VERSION, type Capture, type FontUse, type Box, type ImageAsset, type IRImage, type IRNode, type Warning } from '@iris/ir/types';
+import { backgroundUrls, buildTree, fontSpecOf, maskUrls } from './build';
+import { firstFamily, lengthPct, plainColors, splitTop } from './css';
+import { splitFilteredSrc } from './filters';
+import { controlText, showAll, showAlone, type ControlText, fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSizes, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
+import { ROTATION_ATTR, Snap, STYLE_PROPS, type Style } from './snapshot';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Send = (method: string, params?: Record<string, unknown>) => Promise<any>;
@@ -74,23 +75,24 @@ const isSvgUrl = (src: string) => /\.svg$/i.test(src.split(/[?#]/)[0]) || src.st
 const MIME: [RegExp, string][] = [[/^iVBOR/, 'image/png'], [/^\/9j\//, 'image/jpeg'], [/^R0lGOD/, 'image/gif'], [/^UklGR/, 'image/webp']];
 
 /** The bytes of every image in the tree, taken from the page's loaded resources where possible. */
-async function collectImages(send: Send, root: IRNode, opts: CaptureOptions, warnings: Warning[]): Promise<Record<string, ImageAsset>> {
+async function collectImages(send: Send, root: IRNode, stills: Map<IRImage, number>, opts: CaptureOptions, warnings: Warning[]): Promise<Record<string, ImageAsset>> {
   const wanted = new Map<string, string>(); // src -> selector
   walk(root, (n) => {
-    if (n.type === 'image' && n.src) wanted.set(n.src, n.source.selector);
+    if (n.type === 'image' && n.src && !stills.has(n)) wanted.set(n.src, n.source.selector);
   });
   const assets: Record<string, ImageAsset> = {};
   if (!wanted.size) return assets;
   await send('Page.enable').catch(() => undefined);
   const frameId: string | undefined = await send('Page.getResourceTree').then((r) => r.frameTree.frame.id, () => undefined);
-  const loaded = await pool([...wanted.keys()], async (src) => {
+  const loaded = await pool([...wanted.keys()], async (key) => {
+    const { url: src, filter } = splitFilteredSrc(key);
     let url: string | null = src.startsWith('data:') ? src : null;
     if (!url && frameId) {
       const r = await send('Page.getResourceContent', { frameId, url: src }).catch(() => null);
       if (r?.base64Encoded && r.content) url = `data:${MIME.find(([re]) => re.test(r.content))?.[1] ?? 'application/octet-stream'};base64,${r.content}`;
     }
     url ??= (opts.fetchImage ? await opts.fetchImage(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchDataUrlInPage, src).catch(() => null));
-    return url ? evalPage<ImageAsset | null>(send, toFigmaImage, url).catch(() => null) : null;
+    return url ? evalPage<ImageAsset | null>(send, toFigmaImage, url, filter).catch(() => null) : null;
   });
   [...wanted].forEach(([src, selector], i) => {
     const asset = loaded[i];
@@ -98,6 +100,61 @@ async function collectImages(send: Send, root: IRNode, opts: CaptureOptions, war
     else warnings.push({ code: 'image-unavailable', message: 'Image data could not be read; it imports as a placeholder', selector, severity: 'warning' });
   });
   return assets;
+}
+
+/** object-fit: cover with an object-position: keep the part of the image that shows. */
+function cropToPosition(n: IRImage, position: string, asset: ImageAsset | undefined) {
+  if (!asset || !(n.box.width > 0 && n.box.height > 0)) return;
+  const k = Math.max(n.box.width / asset.width, n.box.height / asset.height);
+  const [w, h] = [asset.width * k, asset.height * k];
+  const [px, py = '50%'] = splitTop(position, ' ');
+  const x = 0 - lengthPct(px, n.box.width - w) / w;
+  const y = 0 - lengthPct(py, n.box.height - h) / h;
+  const crop = { x, y, width: n.box.width / w, height: n.box.height / h };
+  // A position in px can leave part of the box empty; Figma cannot show that with a crop.
+  if (x >= -1e-6 && y >= -1e-6 && x + crop.width <= 1 + 1e-6 && y + crop.height <= 1 + 1e-6) n.crop = crop;
+}
+
+const MAX_STILLS = 60;
+const STILLS_MS = 15_000;
+
+/** Photograph each canvas, video, iframe and native control on its own, on a clear background. */
+async function takeStills(send: Send, stills: Map<IRImage, number>, page: Box, assets: Record<string, ImageAsset>, warnings: Warning[]) {
+  const visible = [...stills].filter(([{ box: b }]) => b.x < page.x + page.width && b.y < page.y + page.height && b.x + b.width > page.x && b.y + b.height > page.y);
+  visible.sort(([a], [b]) => b.box.width * b.box.height - a.box.width * a.box.height);
+  const until = Date.now() + STILLS_MS;
+  const missed = (n: IRImage) => warnings.push({ code: 'still-failed', message: `<${n.source.tag}> could not be photographed; it imports as a placeholder`, selector: n.source.selector, severity: 'warning' });
+  if (!visible.length) return;
+  try {
+    // The snapshot measured rotated elements upright.
+    await evalPage(send, unrotate, ROTATION_ATTR);
+    await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+    for (const [i, [node, backendId]] of visible.entries()) {
+      const { x, y, width, height } = node.box;
+      if (i >= MAX_STILLS || Date.now() > until || !(await callOn<boolean>(send, backendId, showAlone))) {
+        missed(node);
+        continue;
+      }
+      // Small controls are drawn again at twice their size, to stay sharp.
+      const scale = Math.max(width, height) < 300 ? 2 : 1;
+      const shot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x, y, width, height, scale } }).catch(() => null);
+      await evalPage(send, showAll, false);
+      const asset = shot && (await evalPage<ImageAsset | null>(send, toFigmaImage, `data:image/png;base64,${shot.data}`).catch(() => null));
+      if (!asset) {
+        missed(node);
+        continue;
+      }
+      node.src = `iris-still:${node.id}`;
+      node.objectFit = 'fill';
+      assets[node.src] = asset;
+    }
+  } catch (e) {
+    warnings.push({ code: 'still-failed', message: `Stills failed: ${(e as Error).message}`, selector: 'html', severity: 'warning' });
+  } finally {
+    await evalPage(send, showAll, true).catch(() => undefined);
+    await send('Emulation.setDefaultBackgroundColorOverride', {}).catch(() => undefined);
+    await evalPage(send, rerotate, ROTATION_ATTR).catch(() => undefined);
+  }
 }
 
 function walk(n: IRNode, f: (n: IRNode) => void) {
@@ -116,7 +173,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
   await send('DOM.enable');
   await send('CSS.enable');
   progress('Preparing page');
-  const info = await evalPage<PageInfo>(send, prepPage, opts.mode === 'full');
+  const info = await evalPage<PageInfo>(send, prepPage, opts.mode === 'full', ROOT_ATTR);
   try {
     if (Math.abs(info.visualScale - 1) > 1e-6) {
       warnings.push({ code: 'pinch-zoom', message: `Pinch zoom is ${info.visualScale}; capture may be offset`, selector: 'html', severity: 'warning' });
@@ -148,6 +205,19 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     }
     if (rootNi < 0) throw new CaptureError(opts.mode === 'full' ? 'No <html> element found' : 'No element selected');
 
+    const inRoot = (ni: number) => {
+      for (let p = ni; p >= 0; p = snap.parent(p)) if (p === rootNi) return true;
+      return false;
+    };
+    // Text inside form controls that the snapshot leaves out.
+    const controls = new Map<number, ControlText>();
+    const controlNodes = new Map<number, number>();
+    for (let i = 0; i < snap.count; i++) {
+      if (snap.nodeType(i) !== 1 || snap.layout(i) === undefined || !/^(input|textarea|select)$/.test(snap.tag(i)) || !inRoot(i)) continue;
+      const c = await callOn<ControlText>(send, snap.backendId(i), controlText);
+      if (c) controls.set(snap.backendId(i), c), controlNodes.set(snap.backendId(i), i);
+    }
+
     // Font metrics for every distinct font used by text.
     progress('Measuring fonts');
     const specs = new Set<string>();
@@ -168,19 +238,20 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
         if (li !== undefined) specs.add(fontSpecOf(snap.style(li)));
       }
     }
+    for (const [id, c] of controls) {
+      const st = snap.style(snap.layout(controlNodes.get(id)!)!);
+      specs.add(fontSpecOf({ ...st, ...c.style } as Style));
+    }
     const specList = [...specs];
     const m = await evalPage<[number, number][]>(send, fontMetrics, specList);
     const metrics = new Map(specList.map((s, i) => [s, m[i]] as [string, [number, number]]));
 
     // SVG markup.
     progress('Serializing SVG');
-    const inRoot = (ni: number) => {
-      for (let p = ni; p >= 0; p = snap.parent(p)) if (p === rootNi) return true;
-      return false;
-    };
     const svgs = new Map<number, SvgResult | null>();
     const svgSources = new Map<number, string>();
     const backgrounds = new Set<string>();
+    const masks = new Set<string>();
     const lines = new Map<number, Box[]>();
     const absolute = (src: string) => {
       try {
@@ -220,6 +291,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
       const st = snap.style(snap.layout(i)!);
       const urls = backgroundUrls(st);
       for (const u of urls) backgrounds.add(absolute(u));
+      for (const u of maskUrls(st)) masks.add(absolute(u));
       // An inline box can run over several lines, and its background with it.
       if (st.display === 'inline' && !snap.pseudo(i) && st['background-image'] !== 'none' && snap.bounds(snap.layout(i)!).height > 1.8 * parseFloat(st['font-size'])) {
         const rects = await callOn<Box[]>(send, snap.backendId(i), lineRects);
@@ -227,15 +299,16 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
       }
     }
     const markup = new Map<string, string | null>();
-    const svgUrls = [...new Set([...svgSources.values(), ...[...backgrounds].filter(isSvgUrl)])];
+    const svgUrls = [...new Set([...svgSources.values(), ...[...backgrounds].filter(isSvgUrl), ...masks])];
     (await pool(svgUrls, svgText)).forEach((text, i) => markup.set(svgUrls[i], text));
     const svgImages = new Map([...svgSources].map(([id, src]) => [id, markup.get(src) ?? null]));
     const backgroundList = [...backgrounds];
     const sizes = await evalPage<([number, number] | null)[]>(send, imageSizes, backgroundList);
     const images = new Map(backgroundList.map((src, i) => [src, { size: sizes[i], svg: markup.get(src) ?? null }]));
+    for (const src of masks) if (!images.has(src)) images.set(src, { size: null, svg: markup.get(src) ?? null });
 
     progress('Building tree');
-    const built = buildTree({ snap, rootNi, mode: opts.mode, viewportWidth: info.clientWidth, baseUrl: info.url, metrics, svgs, svgImages, images, lines });
+    const built = buildTree({ snap, rootNi, mode: opts.mode, viewportWidth: info.clientWidth, baseUrl: info.url, metrics, svgs, svgImages, images, lines, controls });
     warnings.push(...built.warnings);
 
     // Platform fonts.
@@ -306,7 +379,8 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     }
 
     progress('Reading images');
-    const assets = await collectImages(send, built.root, opts, warnings);
+    const assets = await collectImages(send, built.root, built.stills, opts, warnings);
+    for (const [node, position] of built.positions) cropToPosition(node, position, assets[node.src]);
 
     // Screenshot.
     progress('Taking screenshot');
@@ -322,6 +396,9 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     } catch (e) {
       warnings.push({ code: 'screenshot-failed', message: `Reference screenshot failed: ${(e as Error).message}`, selector: root.source.selector, severity: 'error' });
     }
+
+    progress('Taking stills');
+    await takeStills(send, built.stills, root.box, assets, warnings);
 
     const stats = { nodes: 0, frames: 0, texts: 0, images: 0, svgs: 0, durationMs: 0 };
     walk(root, (n) => {

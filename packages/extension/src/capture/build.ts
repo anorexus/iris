@@ -6,12 +6,16 @@ import {
   type TextLine, type TextRun, type Warning, type WarningSeverity,
 } from '@iris/ir/types';
 import { firstFamily, fontWeight, lengthPct, parseColor, parseGradient, parseShadows, parseTransform, px, splitTop } from './css';
+import { filterNode, mapSvgColors, parseFilter } from './filters';
+import type { ControlText } from './page-fns';
 import { ROTATION_ATTR, Snap, type Style, type TextBox } from './snapshot';
 
 export const SKIP_TAGS = new Set([
   'head', 'script', 'style', 'meta', 'link', 'title', 'template', 'noscript', 'base', 'source', 'track', 'param',
 ]);
 const PLACEHOLDER_TAGS = new Set(['canvas', 'video', 'audio', 'embed', 'object', 'iframe', 'frame']);
+/** Controls the browser draws itself unless the page restyles them. */
+const NATIVE_CONTROLS = /^(checkbox|radio|range|color)$/;
 const FORM_TEXT_TAGS = new Set(['input', 'textarea', 'select']);
 const NON_MERGEABLE_TAGS = new Set(['img', 'svg', 'picture', 'button', 'input', 'textarea', 'select', ...PLACEHOLDER_TAGS]);
 
@@ -24,6 +28,11 @@ function fontStyleOf(st: Style): FontStyle {
   const s = st['font-style'] || 'normal';
   return s.startsWith('oblique') ? 'oblique' : s === 'italic' ? 'italic' : 'normal';
 }
+
+const maskOf = (st: Style) => (st['mask-image'] && st['mask-image'] !== 'none' ? st['mask-image'] : st['-webkit-mask-image']);
+
+/** URLs of the images that mask an element. */
+export const maskUrls = (st: Style): string[] => splitTop(maskOf(st) || 'none', ',').map(urlOf).filter((u): u is string => !!u && !u.startsWith('#'));
 
 const urlOf = (layer: string) => /^url\(\s*["']?(.*?)["']?\s*\)$/s.exec(layer)?.[1].replace(/\\(["'()\\\s])/g, '$1');
 
@@ -54,6 +63,8 @@ export type BuildInput = {
   images: Map<string, { size: [number, number] | null; svg: string | null }>;
   /** backendNodeId of an inline element -> its box on each line, when there are several. */
   lines: Map<number, Box[]>;
+  /** backendNodeId -> text a form control shows that the snapshot lacks. */
+  controls: Map<number, ControlText>;
 };
 
 export type BuildOutput = {
@@ -63,6 +74,10 @@ export type BuildOutput = {
   fontUses: Map<FontKey, { backendId: number; cssFamily: string; weight: number; style: FontStyle; uses: number }>;
   /** Every run, so platform family names can be patched in afterwards. */
   runs: { key: FontKey; run: TextRun }[];
+  /** Elements only a screenshot can show, by the placeholder that stands in for them. */
+  stills: Map<IRImage, number>;
+  /** object-position of images that are cut by object-fit: cover. */
+  positions: Map<IRImage, string>;
 };
 
 type Ctx = { decoration: TextDecoration; href?: string; textBackground?: IRText['background'] };
@@ -75,6 +90,8 @@ export function buildTree(input: BuildInput): BuildOutput {
   const warnSeen = new Set<string>();
   const fontUses: BuildOutput['fontUses'] = new Map();
   const allRuns: BuildOutput['runs'] = [];
+  const stills: BuildOutput['stills'] = new Map();
+  const positions: BuildOutput['positions'] = new Map();
   const selectorCache = new Map<number, string>();
   let idCounter = 0;
 
@@ -367,6 +384,31 @@ export function buildTree(input: BuildInput): BuildOutput {
     return { fills, layers };
   }
 
+  /** A plain colour seen through an SVG mask, as icons are often drawn: the SVG in that colour. */
+  function maskedFill(st: Style, ni: number, li: number): IRNode[] | null {
+    const [layer, ...more] = splitTop(maskOf(st) || 'none', ',');
+    const url = urlOf(layer);
+    const fill = parseColor(st['background-color']);
+    if (!url || more.length || !fill || (st['background-image'] && st['background-image'] !== 'none')) return null;
+    const src = absUrl(url);
+    const svg = input.images.get(src)?.svg;
+    const { width, height } = snap.bounds(li);
+    // <mask> elements inside the file would be recoloured too.
+    if (!svg || /<mask\b/i.test(svg) || !(width > 0 && height > 0)) return null;
+    const [x = '0%', y = '0%'] = splitTop(st['mask-position'] || '', ' ');
+    const as = {
+      ...st, 'background-size': st['mask-size'], 'background-repeat': st['mask-repeat'],
+      'background-origin': st['mask-origin'], 'background-position-x': x, 'background-position-y': y,
+    };
+    const t = tiling(as, 0, width, height, svgSize(svg));
+    const area = { x: 0, y: 0, width, height };
+    if (!(t.width > 0.01 && t.height > 0.01) || !copies(t, area, 1)) return null;
+    if (fill.a === 0) return [];
+    const { x: left, y: top } = snap.bounds(li);
+    const drawn = mapSvgColors(svg, (c) => ({ ...fill, a: fill.a * c.a }));
+    return imageLayers(src, drawn, t, area, (b) => ({ ...b, x: b.x + left, y: b.y + top }), () => [0, 0, 0, 0], as, 0, ni);
+  }
+
   /** A gradient that fills its box becomes a fill when nothing lies under it; any other becomes layers. */
   function gradientLayers(layer: string, t: Tiling, area: Box, toPage: (b: Box) => Box, corners: (b: Box) => IRFrame['radius'], fills: Paint[] | null, ni: number): IRNode[] {
     const paint = (w: number, h: number) => parseGradient(layer, w, h, (m) => warn('gradient', m, ni));
@@ -474,11 +516,12 @@ export function buildTree(input: BuildInput): BuildOutput {
   }
 
   /** Common checks for properties without a Figma equivalent. */
-  function unsupported(st: Style, ni: number) {
-    if (st.filter && st.filter !== 'none') warn('filter', `filter "${st.filter}" is not supported`, ni);
+  function unsupported(st: Style, ni: number, masked = false) {
+    const filter = parseFilter(st.filter).rest;
+    if (filter.length) warn('filter', `filter "${filter.join(' ')}" is not supported`, ni);
     if (st['clip-path'] && st['clip-path'] !== 'none' && !insetOf(st, { x: 0, y: 0, width: 0, height: 0 })) warn('clip-path', `clip-path "${st['clip-path']}" is not supported`, ni);
-    const mask = st['mask-image'] !== 'none' && st['mask-image'] ? st['mask-image'] : st['-webkit-mask-image'];
-    if (mask && mask !== 'none') warn('mask', 'CSS masks are not supported', ni);
+    const mask = maskOf(st);
+    if (mask && mask !== 'none' && !masked) warn('mask', 'CSS masks are not supported', ni);
     if (st['border-image-source'] && st['border-image-source'] !== 'none') warn('border-image', 'border-image is not supported', ni);
     if (st['writing-mode'] && !/^horizontal/.test(st['writing-mode'])) warn('writing-mode', `writing-mode "${st['writing-mode']}" is not supported`, ni);
   }
@@ -531,8 +574,9 @@ export function buildTree(input: BuildInput): BuildOutput {
     const visible = st.visibility === 'visible' || !st.visibility;
     const geo = geometry(st, li, ni, children.length > 0);
     const { width: w, height: h } = geo.box;
-    unsupported(st, ni);
-    const bg = visible ? backgroundOf(st, ni, li) : { fills: [], layers: [] };
+    const masked = visible && children.length === 0 ? maskedFill(st, ni, li) : null;
+    unsupported(st, ni, !!masked);
+    const bg = masked ? { fills: [], layers: masked } : visible ? backgroundOf(st, ni, li) : { fills: [], layers: [] };
     const shadows = visible
       ? parseShadows(st['box-shadow'], (m) => warn('shadow', m, ni))
       : [];
@@ -640,6 +684,7 @@ export function buildTree(input: BuildInput): BuildOutput {
 
   function decorationOf(st: Style, inherited: TextDecoration): TextDecoration {
     const d = st['text-decoration-line'] || 'none';
+    if (d !== 'none' && parseColor(st['text-decoration-color'])?.a === 0) return inherited;
     if (/underline/.test(d)) return 'UNDERLINE';
     if (/line-through/.test(d)) return 'STRIKETHROUGH';
     return inherited;
@@ -1034,6 +1079,8 @@ export function buildTree(input: BuildInput): BuildOutput {
   function buildNode(ni: number, ctx: Ctx): IRNode[] {
     const li = snap.layout(ni);
     const st = snap.nodeType(ni) === 1 && li !== undefined && ni !== input.rootNi ? snap.style(li) : null;
+    const cut = /absolute|fixed/.test(st?.position || '') ? /^rect\(([^)]*)\)$/.exec(st!.clip || '')?.[1].split(/[\s,]+/).map(px) : undefined;
+    if (cut && (cut[1] - cut[3] <= 0 || cut[2] - cut[0] <= 0)) return [];
     // A shape without area is a common way to hide text from view.
     const polygon = /^polygon\((?:(?:evenodd|nonzero),)?([^]*)\)$/.exec(st?.['clip-path'] || '');
     if (polygon) {
@@ -1044,7 +1091,7 @@ export function buildTree(input: BuildInput): BuildOutput {
     // Clipped to nothing: hidden, whatever its transform.
     const none = isInset ? insetOf({ ...st!, transform: 'none' }, snap.bounds(li!)) : null;
     if (none && (none.box.width <= 0 || none.box.height <= 0)) return [];
-    const nodes = buildElement(ni, ctx);
+    const nodes = filtered(buildElement(ni, ctx), st);
     const rotated = isInset && ROTATION_ATTR in snap.attrs(ni);
     if (rotated) warn('clip-path', 'clip-path on a rotated element is not supported', ni);
     const clip = isInset && !rotated ? insetOf(st!, snap.bounds(li!)) : null;
@@ -1057,6 +1104,18 @@ export function buildTree(input: BuildInput): BuildOutput {
       delete n.blendMode;
     }
     return [wrap];
+  }
+
+  /** Apply an element's filter to the layer it became. */
+  function filtered(nodes: IRNode[], st: Style | null): IRNode[] {
+    if (!st?.filter || st.filter === 'none' || nodes.length !== 1) return nodes;
+    const f = parseFilter(st.filter);
+    const [n] = nodes;
+    filterNode(n, f, (i) => stills.has(i as IRImage));
+    n.opacity *= f.opacity;
+    // Pictures of an element already show its blur.
+    if (f.blur > 0 && !stills.has(n as IRImage)) n.blur = f.blur;
+    return nodes;
   }
 
   function buildElement(ni: number, ctx: Ctx): IRNode[] {
@@ -1081,16 +1140,21 @@ export function buildTree(input: BuildInput): BuildOutput {
     const pseudo = snap.pseudo(ni);
     const b = snap.bounds(li);
 
-    if (tag === 'svg' && !pseudo) return [makeSvg(ni, li, st)];
+    const hidden = !!st.visibility && st.visibility !== 'visible';
+    if (tag === 'svg' && !pseudo) return hidden ? [] : [boxed(ni, li, st, makeSvg(ni, li, st))];
     if (tag === 'img' && !pseudo) {
-      if (b.width <= 0 || b.height <= 0) return [];
-      return [makeImg(ni, li, st)];
+      if (hidden || b.width <= 0 || b.height <= 0) return [];
+      return [boxed(ni, li, st, makeImg(ni, li, st))];
     }
     if (snap.blanked.has(ni)) return [];
     if (PLACEHOLDER_TAGS.has(tag)) {
-      warn(tag, `<${tag}> is not captured; replaced by a placeholder`, ni);
-      const src = snap.attrs(ni).src;
-      return [placeholder(ni, li, st, src ? absUrl(src) : '')];
+      if (hidden || b.width <= 1 || b.height <= 1) return [];
+      warn(tag, `<${tag}> becomes a still picture`, ni, 'info');
+      return [still(ni, li, st)];
+    }
+
+    if (tag === 'input' && !hidden && b.width > 1 && b.height > 1 && parseFloat(st.opacity) > 0 && NATIVE_CONTROLS.test((snap.attrs(ni).type || '').toLowerCase()) && st.appearance !== 'none') {
+      return [still(ni, li, st)];
     }
 
     const childCtx: Ctx = {
@@ -1124,6 +1188,38 @@ export function buildTree(input: BuildInput): BuildOutput {
     return [frame];
   }
 
+  function still(ni: number, li: number, st: Style): IRImage {
+    const src = snap.attrs(ni).src;
+    const node = placeholder(ni, li, st, src ? absUrl(src) : '');
+    stills.set(node, snap.backendId(ni));
+    return node;
+  }
+
+  /** Border and padding of an element, [top, right, bottom, left]. */
+  const insets = (st: Style) => (['top', 'right', 'bottom', 'left'] as const).map((s) => (px(st[`border-${s}-width`]) || 0) + (px(st[`padding-${s}`]) || 0));
+
+  /** An image or SVG with a border, shadow or padding of its own sits in a frame that has them. */
+  function boxed(ni: number, li: number, st: Style, n: IRNode): IRNode {
+    const [top, right, bottom, left] = insets(st);
+    const frame = makeFrame(ni, li, st, []);
+    const { borders: b } = frame;
+    const lined = [b.top, b.right, b.bottom, b.left].some((s) => s.width > 0 && s.color.a > 0);
+    const backed = (frame.fills.length > 0 || frame.children.length > 0) && (n.type === 'svg' || top + right + bottom + left > 0);
+    const box = { x: n.box.x + left, y: n.box.y + top, width: Math.max(0, n.box.width - left - right), height: Math.max(0, n.box.height - top - bottom) };
+    if (!lined && !backed && frame.shadows.length === 0) {
+      if (n.transformOrigin) n.transformOrigin = { x: n.transformOrigin.x - left, y: n.transformOrigin.y - top };
+      return Object.assign(n, { box });
+    }
+    delete n.transform;
+    delete n.transformOrigin;
+    delete n.blendMode;
+    if (n.type === 'image') n.radius = n.radius.map((r) => Math.max(0, r - Math.max(top, left))) as IRImage['radius'];
+    Object.assign(n, { box, opacity: 1 });
+    frame.name = n.name;
+    frame.children.push(n);
+    return frame;
+  }
+
   function placeholder(ni: number, li: number, st: Style, src: string): IRImage {
     const box = snap.bounds(li);
     return {
@@ -1132,7 +1228,7 @@ export function buildTree(input: BuildInput): BuildOutput {
       name: imageName({ ...nameInput(ni), src }) === 'image' ? snap.tag(ni) : imageName({ ...nameInput(ni), src }),
       source: source(ni),
       box,
-      opacity: parseFloat(st.opacity || '1') || 1,
+      opacity: parseFloat(st.opacity || '1'),
       paintOrder: 0,
       src,
       radius: radiusOf(st, box.width, box.height, ni),
@@ -1153,7 +1249,7 @@ export function buildTree(input: BuildInput): BuildOutput {
         const svg: IRSvg = {
           id: nextId(), type: 'svg', name: svgName({ ...nameInput(ni), title: a.alt }), source: source(ni),
           ...geo, opacity: parseFloat(st.opacity || '1'), paintOrder: 0,
-          markup: sizeSvg(markup, geo.box.width, geo.box.height), ...outOfFlow(st),
+          markup: sizeSvg(markup, geo.box.width - insets(st)[1] - insets(st)[3], geo.box.height - insets(st)[0] - insets(st)[2]), ...outOfFlow(st),
         };
         return svg;
       }
@@ -1166,6 +1262,7 @@ export function buildTree(input: BuildInput): BuildOutput {
       src, radius: radiusOf(st, geo.box.width, geo.box.height, ni), objectFit: st['object-fit'] || 'fill', ...outOfFlow(st),
     };
     if (a.alt) img.alt = a.alt;
+    if (st['object-fit'] === 'cover' && st['object-position'] !== '50% 50%') positions.set(img, st['object-position']);
     unsupported(st, ni);
     return img;
   }
@@ -1198,23 +1295,27 @@ export function buildTree(input: BuildInput): BuildOutput {
       if (/^(submit|reset|button)$/i.test(a.type || '')) value = a.value || value;
       else return null;
     }
-    if (tag === 'select') {
-      warn('form-control', '<select> text is not captured', ni, 'info');
-      return null;
+    if (st.visibility && st.visibility !== 'visible') return null;
+    const shown = input.controls.get(snap.backendId(ni));
+    if (shown) {
+      value = shown.text;
+      st = { ...st, ...shown.style };
     }
-    if (!value) {
-      if (a.placeholder) warn('form-placeholder', 'Placeholder text is not captured', ni, 'info');
-      return null;
-    }
-    if (a.type === 'password') value = '•'.repeat(value.length);
+    if (!value) return null;
+    if (st['text-transform'] === 'uppercase') value = value.toUpperCase();
+    else if (st['text-transform'] === 'lowercase') value = value.toLowerCase();
+    if (a.type === 'password' && !shown) value = '•'.repeat(value.length);
     warn('form-control', 'Form control text position is approximated', ni, 'info');
     const b = snap.bounds(li);
-    const left = b.x + (px(st['border-left-width']) || 0) + (px(st['padding-left']) || 0);
+    // Chrome insets the text of a menu it draws itself.
+    const own = tag === 'select' && st.appearance !== 'none' ? 4 : 0;
+    const left = b.x + own + (px(st['border-left-width']) || 0) + (px(st['padding-left']) || 0);
     const right = b.x + b.width - (px(st['border-right-width']) || 0) - (px(st['padding-right']) || 0);
     const top = b.y + (px(st['border-top-width']) || 0) + (px(st['padding-top']) || 0);
     const bottom = b.y + b.height - (px(st['border-bottom-width']) || 0) - (px(st['padding-bottom']) || 0);
     const [asc, desc] = metricsFor(st);
     const run = runFor(st, { li, ownerNi: ni, style: st, decoration: ctx.decoration }, ni);
+    if (shown) run.color = { ...run.color, a: run.color.a * shown.opacity };
     const lineH = tag === 'textarea' ? run.lineHeight : asc + desc;
     const y = tag === 'textarea' ? top : top + (bottom - top - lineH) / 2;
     const chars = tag === 'textarea' ? value : value.replace(/\n/g, ' ');
@@ -1286,7 +1387,7 @@ export function buildTree(input: BuildInput): BuildOutput {
   };
   assign(root);
 
-  return { root, warnings, fontUses, runs: allRuns };
+  return { root, warnings, fontUses, runs: allRuns, stills, positions };
 }
 
 /** Intrinsic size of an SVG file: its px size, else the shape of its viewBox. */

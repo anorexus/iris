@@ -52,6 +52,7 @@ exports[`broken-input > matches the structural snapshot 1`] = `
         frame textarea
           text "Some text" lines=1 runs=1
         frame select
+          text "Choice" lines=1 runs=1
         frame button
           text "Click me" lines=1 runs=1
         text "Shadow DOM text" lines=1 runs=1

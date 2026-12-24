@@ -9,9 +9,9 @@ export const STYLE_PROPS = [
   'border-top-left-radius', 'border-top-right-radius', 'border-bottom-right-radius', 'border-bottom-left-radius',
   'border-image-source', 'box-shadow', 'text-shadow', 'color', '-webkit-text-fill-color',
   'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing',
-  'text-align', 'text-decoration-line', 'white-space', 'direction', 'writing-mode',
+  'text-align', 'text-decoration-line', 'text-decoration-color', 'text-transform', 'white-space', 'direction', 'writing-mode',
   'transform', 'transform-origin', 'mix-blend-mode', 'backdrop-filter', 'filter', 'clip-path',
-  'mask-image', '-webkit-mask-image', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items',
+  'mask-image', '-webkit-mask-image', 'mask-size', 'mask-position', 'mask-repeat', 'mask-origin', 'clip', 'appearance', 'object-position', 'flex-direction', 'flex-wrap', 'justify-content', 'align-items',
   'row-gap', 'column-gap', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'object-fit',
   'flex-grow', 'max-width', 'grid-template-columns', 'grid-template-rows',
 ] as const;

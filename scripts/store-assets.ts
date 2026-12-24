@@ -42,7 +42,7 @@ const pages: [name: string, w: number, h: number, html: string][] = [
   ['chrome-4-result', 1280, 800, wide('Check it, then copy it', 'Your capture stays on your computer until you share it.', plain('viewer'))],
   ['chrome-5-plugin', 1280, 800, side('Paste it into the Iris plugin', 'The free plugin rebuilds the page as layers in your design file.', 'plugin', 480, 720)],
   ['chrome-promo-440x280', 440, 280, `<div style="height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">${brand(44)}<h1 style="font-size:28px;margin-top:20px">Web pages to<br>editable layers</h1></div>`],
-  ['chrome-marquee-1400x560', 1400, 560, tile(1400, 560, 60, 700, 80, 860, 560)],
+  ['chrome-marquee-1400x560', 1400, 560, `<div class="abs" style="left:120px;top:0;height:560px;width:640px;display:flex;flex-direction:column;justify-content:center">${brand(40)}<h1 style="font-size:64px;margin-top:28px">Turn any web page into editable layers</h1></div><div class="shot" style="right:140px;top:40px;width:366px;height:480px"><img src="${img.popup}" width="366"></div>`],
   ['figma-thumbnail-1920x1080', 1920, 1080, tile(1920, 1080, 92, 960, 180, 1200, 800)],
 ];
 

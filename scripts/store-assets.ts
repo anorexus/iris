@@ -33,7 +33,8 @@ const wide = (h: string, p: string, body: string, width = 1040) => `<div class="
 const side = (h: string, p: string, name: string, width: number, height: number) => `<div class="abs" style="left:80px;top:0;height:800px;width:540px;display:flex;flex-direction:column;justify-content:center">${brand(32)}<h1 style="font-size:56px;margin-top:32px">${h}</h1><p style="margin-top:20px">${p}</p></div><div class="shot" style="right:96px;top:${(800 - height) / 2}px;width:${width}px;height:${height}px"><img src="${img[name]}" width="${width}"></div>`;
 const plain = (name: string, width = 1040) => `<img src="${img[name]}" width="${width}">`;
 
-const tile = (w: number, h: number, title: number, pageLeft: number, pageTop: number, pageWidth: number, copy: number) => `<div class="abs" style="left:${w * 0.06}px;top:0;height:${h}px;width:${copy}px;display:flex;flex-direction:column;justify-content:center">${brand(title * 0.62)}<h1 style="font-size:${title}px;margin-top:.5em">Turn any web page into editable layers</h1></div><div class="shot" style="left:${pageLeft}px;top:${pageTop}px;width:${pageWidth}px">${outlined(pageWidth, 0)}</div>`;
+/** Logo and headline on the left, a tall screenshot on the right. */
+const banner = (h: number, left: number, title: number, name: string, right: number, width: number, height: number) => `<div class="abs" style="left:${left}px;top:0;height:${h}px;width:${title * 10}px;display:flex;flex-direction:column;justify-content:center">${brand(title * 0.625)}<h1 style="font-size:${title}px;margin-top:.4375em">Turn any web page into editable layers</h1></div><div class="shot" style="right:${right}px;top:${(h - height) / 2}px;width:${width}px;height:${height}px"><img src="${img[name]}" width="${width}"></div>`;
 
 const pages: [name: string, w: number, h: number, html: string][] = [
   ['chrome-1-layers', 1280, 800, wide('Turn any web page into editable layers', 'Text stays text. Vectors stay vectors.', outlined(1040, 500))],
@@ -42,8 +43,8 @@ const pages: [name: string, w: number, h: number, html: string][] = [
   ['chrome-4-result', 1280, 800, wide('Check it, then copy it', 'Your capture stays on your computer until you share it.', plain('viewer'))],
   ['chrome-5-plugin', 1280, 800, side('Paste it into the Iris plugin', 'The free plugin rebuilds the page as layers in your design file.', 'plugin', 480, 720)],
   ['chrome-promo-440x280', 440, 280, `<div style="height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">${brand(44)}<h1 style="font-size:28px;margin-top:20px">Web pages to<br>editable layers</h1></div>`],
-  ['chrome-marquee-1400x560', 1400, 560, `<div class="abs" style="left:120px;top:0;height:560px;width:640px;display:flex;flex-direction:column;justify-content:center">${brand(40)}<h1 style="font-size:64px;margin-top:28px">Turn any web page into editable layers</h1></div><div class="shot" style="right:140px;top:40px;width:366px;height:480px"><img src="${img.popup}" width="366"></div>`],
-  ['figma-thumbnail-1920x1080', 1920, 1080, tile(1920, 1080, 92, 960, 180, 1200, 800)],
+  ['chrome-marquee-1400x560', 1400, 560, banner(560, 120, 64, 'popup', 140, 366, 480)],
+  ['figma-thumbnail-1920x1080', 1920, 1080, banner(1080, 140, 92, 'plugin', 140, 620, 930)],
 ];
 
 await mkdir(OUT, { recursive: true });

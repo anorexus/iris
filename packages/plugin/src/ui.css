@@ -55,7 +55,7 @@ dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .fy-btn img[data-icon="refresh"]{padding:2.5px}
 .spin-logo{position:relative;width:48px;height:48px}
 .spin-logo img{position:absolute;inset:0;width:48px;height:48px}
-.spin-logo .star{transform-origin:50% 49.4%;animation:spin 2s ease-out infinite;will-change:transform}
+.spin-logo .star{transform-origin:50% 50.15%;animation:spin 2s ease-out infinite;will-change:transform}
 #progress .progress-bar{clip-path:inset(0 round 32px)}
 #progress .progress-bar::before{content:"";position:absolute;inset:0;border:2px solid var(--background-secondary);border-radius:32px;z-index:1}
 #progress .progress-bar-fill{width:calc(100% - 4px);transition:transform .4s linear;will-change:transform}

@@ -43,9 +43,9 @@ function pick(e) {
 canvas.addEventListener('pointermove', pick);
 canvas.addEventListener('pointerdown', pick);
 
-// Show a few layers once, then rest on the headline. Any interaction ends it.
+// Show a few layers once, then rest on the cashflow amount. Any interaction ends it.
 const find = (t, n) => LAYERS.findIndex(([, type, name]) => type === t && name.startsWith(n));
-const stops = [find('frame', 'wheel'), find('frame', 'screen'), find('svg', 'speaker'), find('text', 'Rhythm')].filter((i) => i >= 0);
+const stops = [find('frame', 'sidebar'), find('svg', 'gauge'), find('svg', 'chart'), find('text', 'Rp10,845')].filter((i) => i >= 0);
 let tour = 0;
 function stopTour() { clearInterval(tour); }
 select(stops.at(-1), true);

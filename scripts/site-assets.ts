@@ -47,11 +47,11 @@ const server = createServer(async (req, res) => {
 await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
 const addr = server.address();
 const port = typeof addr === 'object' && addr ? addr.port : 0;
-const url = 'http://halden.example/'; // mapped to the local server below
+const url = 'http://freya.example/'; // mapped to the local server below
 
 const ctx = await chromium.launchPersistentContext('', {
   channel: 'chromium', headless: true, viewport: { width: 960, height: 638 }, colorScheme: 'dark',
-  args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, `--host-resolver-rules=MAP halden.example:80 127.0.0.1:${port}`],
+  args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, `--host-resolver-rules=MAP freya.example:80 127.0.0.1:${port}`],
 });
 try {
   const sw = ctx.serviceWorkers()[0] || (await ctx.waitForEvent('serviceworker'));
@@ -91,10 +91,10 @@ try {
   await page.waitForFunction(() => innerWidth === 960 && innerHeight === 638);
   await run('start-picker');
   await page.waitForSelector('iris-picker', { state: 'attached' });
-  const box = (await page.locator('.pads').boundingBox())!;
-  // The gap between two pads, so the click selects the whole group.
-  await page.mouse.move(box.x + 65, box.y + 20);
-  await page.mouse.click(box.x + 65, box.y + 20);
+  const box = (await page.locator('.category').boundingBox())!;
+  // The card's 4px side padding, so the click selects the whole card.
+  await page.mouse.move(box.x + 2, box.y + 120);
+  await page.mouse.click(box.x + 2, box.y + 120);
   await page.waitForTimeout(300);
   await shot(page, 'picker');
   await page.keyboard.press('Escape');

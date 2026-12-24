@@ -13,11 +13,11 @@
 <body>
 <a class="skip" href="#install">Skip to the install guide</a>
 <header class="top">
-  <a class="brand" href="#top"><img src="img/logo.svg" width="32" height="32" alt="">Iris <span class="pill">alpha</span></a>
+  <a class="brand" href="#top"><img src="img/logo.svg" width="28" height="28" alt="">Iris <span class="pill">alpha</span></a>
   <nav aria-label="Page sections">
-    <a href="#install">Install</a><a href="#use">Use</a><a href="#limits">Limits</a><a href="#problems">Problems</a><a href="#faq">FAQ</a>
+    <a href="#features">Features</a><a href="#install">Install</a><a href="#use">Use</a><a href="#limits">Limits</a><a href="#problems">Problems</a><a href="#faq">FAQ</a>
   </nav>
-  <a class="btn" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download</a>
+  <a class="btn primary small" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download</a>
 </header>
 
 <main id="top">
@@ -27,8 +27,8 @@
   <div class="actions">
     <a class="btn primary" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download Iris alpha</a>
     <a class="btn" href="#install">Read the install guide</a>
+    <p class="note">Needs Chrome 120+ and the Figma desktop app. <a href="https://github.com/anorexus/iris/releases">Release notes</a></p>
   </div>
-  <p class="note"><a href="https://github.com/anorexus/iris/releases">Release notes</a>. Installed by hand. Needs Chrome 120+ and the Figma desktop app.</p>
 
   <figure class="demo">
     <div class="window">
@@ -40,35 +40,92 @@
         <img src="img/demo.png" width="1920" height="1276" alt="Sample web page for a kayak shop, with a headline, a fjord illustration and three products">
         <div id="mark" hidden><span></span></div>
       </div>
+      <div class="inspect">
+        <p id="in-name">Layer</p>
+        <dl>
+          <div><dt>Type</dt><dd id="in-type"></dd></div>
+          <div><dt>X</dt><dd id="in-x"></dd></div>
+          <div><dt>Y</dt><dd id="in-y"></dd></div>
+          <div><dt>W</dt><dd id="in-w"></dd></div>
+          <div><dt>H</dt><dd id="in-h"></dd></div>
+        </dl>
+      </div>
     </div>
     <figcaption>A sample page and the layers Iris captured from it. Point at a layer or at the page.</figcaption>
   </figure>
 </section>
 
 <section aria-labelledby="how-h">
-  <h2 id="how-h">How it works</h2>
-  <ol class="three">
-    <li><h3>Capture</h3><p>Click Iris in Chrome. Take the full page or one element.</p></li>
-    <li><h3>Import</h3><p>Paste the capture into the Iris plugin in Figma.</p></li>
-    <li><h3>Check</h3><p>Iris compares the result with the original page. You get a match score, a map of the differences and a list of anything it could not copy.</p></li>
+  <h2 id="how-h">From Chrome to Figma. <span>Four steps, a few clicks each.</span></h2>
+  <ol class="flow">
+    <li><h3>Capture</h3><p>Take the full page or one element.</p></li>
+    <li><svg class="arrow" viewBox="0 0 32 8" aria-hidden="true"><path d="M0 4h26"/><path d="m25 1 5 3-5 3z"/></svg><h3>Copy</h3><p>Copy the capture, or save it as a file.</p></li>
+    <li><svg class="arrow" viewBox="0 0 32 8" aria-hidden="true"><path d="M0 4h26"/><path d="m25 1 5 3-5 3z"/></svg><h3>Import</h3><p>Paste it into the Iris plugin.</p></li>
+    <li><svg class="arrow" viewBox="0 0 32 8" aria-hidden="true"><path d="M0 4h26"/><path d="m25 1 5 3-5 3z"/></svg><h3>Check</h3><p>See how closely it matches the page.</p></li>
   </ol>
 </section>
 
-<section id="install" aria-labelledby="install-h">
-  <div class="intro">
-    <h2 id="install-h">Install</h2>
-    <p>Iris has two parts: a Chrome extension and a Figma plugin. You need both. During the alpha they are not in the Chrome Web Store or Figma Community, so you add them by hand. You only do this once.</p>
+<section id="features" aria-labelledby="features-h">
+  <h2 id="features-h">Real layers, not a screenshot. <span>What you import is ready to edit.</span></h2>
+  <div class="cells features">
+    <article>
+      <div class="art type" aria-hidden="true">
+        <div class="crop"></div>
+        <ul><li>Inter</li><li>Bold</li><li>50 / 52</li></ul>
+      </div>
+      <p class="cap"><b>Text stays text.</b> With its font, size, line breaks and links.</p>
+    </article>
+    <article>
+      <div class="art" aria-hidden="true">
+        <svg class="boat" viewBox="440 225 390 150"><path d="M602 326q0-56 34-56t34 56z" fill="#3f7f7a"/><circle cx="636" cy="252" r="16" fill="#ffd9b0"/><path d="M470 306q165 28 330 0-60 48-165 48T470 306z" fill="#d8432b"/><path d="M470 306q165 28 330 0-165 44-330 0z" fill="#f47b5f"/><path d="M566 330 712 244" stroke="#fff4dd" stroke-width="6" stroke-linecap="round"/><path class="path" d="M470 306q165 28 330 0-60 48-165 48T470 306z"/><path class="pt" d="M466 302h8v8h-8zM796 302h8v8h-8zM631 350h8v8h-8z"/></svg>
+      </div>
+      <p class="cap"><b>Vectors stay vectors.</b> Inline SVGs arrive as paths you can edit.</p>
+    </article>
+    <article>
+      <div class="art auto" aria-hidden="true">
+        <div><i style="--c:#d8432b"></i><em>16</em><i style="--c:#e9a23b"></i><em>16</em><i style="--c:#3f7f7a"></i></div>
+      </div>
+      <p class="cap"><b>Auto layout, if you want it.</b> Rows, columns, wraps and grids that hug and fill.</p>
+    </article>
+    <article class="wide">
+      <div class="art picker"><img src="img/picker.png" width="1920" height="1276" loading="lazy" alt="A product card outlined in green on the sample page, with the Iris selection bar below"></div>
+      <div class="cap keyed" id="selection">
+        <p><b>Take one element.</b> Choose Capture selection, click the element, then click Capture. Or use the keyboard.</p>
+        <dl class="keys">
+          <div><dt><kbd>↑</kbd></dt><dd>Parent</dd></div>
+          <div><dt><kbd>↓</kbd></dt><dd>Child</dd></div>
+          <div><dt><kbd>Enter</kbd></dt><dd>Capture</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Cancel</dd></div>
+        </dl>
+      </div>
+    </article>
+    <article>
+      <div class="art score">
+        <p>Match score on three Iris test pages</p>
+        <dl>
+          <div style="--v:97.3%"><dt>Typography</dt><dd>97.3%</dd></div>
+          <div style="--v:96.3%"><dt>Landing page</dt><dd>96.3%</dd></div>
+          <div style="--v:93.1%"><dt>Card</dt><dd>93.1%</dd></div>
+        </dl>
+      </div>
+      <p class="cap"><b>It checks its own work.</b> Each import gets a match score, a map of the differences and a list of anything Iris could not copy.</p>
+    </article>
   </div>
-  <div class="need">
-    <h3>Before you start</h3>
-    <ul>
-      <li>Google Chrome 120 or newer</li>
-      <li>The Figma <strong>desktop app</strong>. The browser version cannot load this plugin.</li>
-      <li>A Figma design file you can edit</li>
-    </ul>
-  </div>
+</section>
 
-  <article class="step">
+<section id="install" aria-labelledby="install-h">
+  <h2 id="install-h">Install it once, by hand. <span>One Chrome extension, one Figma plugin.</span></h2>
+  <p class="sub">You need both. During the alpha they are not in the Chrome Web Store or Figma Community.</p>
+  <div class="cells rows">
+    <div class="need">
+      <h3>Before you start</h3>
+      <ul>
+        <li>Google Chrome 120 or newer</li>
+        <li>The Figma <strong>desktop app</strong>. The browser version cannot load this plugin.</li>
+        <li>A Figma design file you can edit</li>
+      </ul>
+    </div>
+    <article class="step">
     <div>
       <h3>Step 1: Download and unzip</h3>
       <ol>
@@ -92,9 +149,8 @@
         </li>
       </ul>
     </div>
-  </article>
-
-  <article class="step">
+    </article>
+    <article class="step">
     <div>
       <h3>Step 2: Add the extension to Chrome</h3>
       <ol>
@@ -115,9 +171,8 @@
       </div>
       <figcaption>Developer mode is top right. Load unpacked appears top left once it is on.</figcaption>
     </figure>
-  </article>
-
-  <article class="step">
+    </article>
+    <article class="step">
     <div>
       <h3>Step 3: Add the plugin to Figma</h3>
       <ol>
@@ -135,17 +190,16 @@
       </div>
       <figcaption>The menu path, simplified. Your Figma menu has more items.</figcaption>
     </figure>
-  </article>
+    </article>
+  </div>
 </section>
 
 <section id="use" aria-labelledby="use-h">
-  <div class="intro">
-    <h2 id="use-h">Use Iris</h2>
-    <p>Two halves: capture in Chrome, then import in Figma.</p>
-  </div>
-
-  <article class="step">
-    <div>
+  <h2 id="use-h">Use Iris. <span>Capture in Chrome, then import in Figma.</span></h2>
+  <div class="cells use">
+    <article>
+      <div class="art tall"><img src="img/popup.png" width="640" height="840" loading="lazy" alt="Iris popup with three buttons: Capture full page, Capture selection and Last capture"></div>
+      <div class="text">
       <h3>Capture the page in Chrome</h3>
       <ol>
         <li>Open the page you want. Keep browser zoom at 100%.</li>
@@ -153,38 +207,21 @@
         <li>Choose <b>Capture full page</b> or <b>Capture selection</b>.</li>
       </ol>
       <p class="warn">Chrome shows a “started debugging this browser” bar while Iris works. This is expected. Leave it open.</p>
-    </div>
-    <figure class="shot narrow"><img src="img/popup.png" width="640" height="840" loading="lazy" alt="Iris popup with three buttons: Capture full page, Capture selection and Last capture"></figure>
-  </article>
-
-  <article class="step">
-    <div>
-      <h3>To capture one element</h3>
-      <p>Choose <b>Capture selection</b>, click the element, then click <b>Capture</b>. Or use the keyboard:</p>
-      <dl class="keys">
-        <div><dt><kbd>↑</kbd></dt><dd>Select the parent</dd></div>
-        <div><dt><kbd>↓</kbd></dt><dd>Select the child</dd></div>
-        <div><dt><kbd>Enter</kbd></dt><dd>Capture</dd></div>
-        <div><dt><kbd>Esc</kbd></dt><dd>Cancel</dd></div>
-      </dl>
-    </div>
-    <figure class="shot"><img src="img/picker.png" width="1920" height="1276" loading="lazy" alt="A product card outlined in green on the sample page, with the Iris selection bar below"></figure>
-  </article>
-
-  <article class="step">
-    <div>
+      </div>
+    </article>
+    <article>
+      <div class="art tall viewer"><img src="img/viewer.png" width="2400" height="1440" loading="lazy" alt="Iris result tab with the layer list, a screenshot of the page, and the Copy to clipboard and Download json buttons"></div>
+      <div class="text">
       <h3>Copy the capture</h3>
       <ol>
         <li>A result tab opens when the capture is ready.</li>
         <li>Click <b>Copy to clipboard</b>.</li>
       </ol>
       <p>To keep the capture, or if the clipboard gives you trouble, click <b>Download json</b> instead.</p>
-    </div>
-    <figure class="shot"><img src="img/viewer.png" width="2400" height="1440" loading="lazy" alt="Iris result tab with the layer list, a screenshot of the page, and the Copy to clipboard and Download json buttons"></figure>
-  </article>
-
-  <article class="step">
-    <div>
+      </div>
+    </article>
+    <article class="step full">
+      <div>
       <h3>Import it in Figma</h3>
       <ol>
         <li>Run <b>Plugins → Development → Iris – HTML import for Figma</b>.</li>
@@ -193,58 +230,45 @@
         <li>Click <b>Proceed</b>.</li>
         <li>Check the match score and warnings. Click <b>Paste to file</b> to place the difference map next to your design. Red means different.</li>
       </ol>
-    </div>
-    <figure class="shot narrow"><img src="img/plugin.png" width="800" height="1200" loading="lazy" alt="Iris plugin in Figma with a paste area and an Import json button"></figure>
-  </article>
-</section>
-
-<section id="update" aria-labelledby="update-h" class="split">
-  <div>
-    <h2 id="update-h">Update Iris</h2>
-    <p>Alpha versions do not update themselves. Always update both parts together.</p>
+      </div>
+      <figure class="shot plugin"><img src="img/plugin.png" width="800" height="1200" loading="lazy" alt="Iris plugin in Figma with a paste area and an Import json button"></figure>
+    </article>
   </div>
-  <ol>
-    <li>Download the new zip.</li>
-    <li>Replace the files in your existing <code>iris</code> folder.</li>
-    <li>In <code>chrome://extensions</code>, click the reload icon on Iris. Refresh any open pages.</li>
-    <li>In Figma, close the plugin and run it again.</li>
-  </ol>
 </section>
 
 <section id="limits" aria-labelledby="limits-h">
-  <div class="intro">
-    <h2 id="limits-h">What to expect</h2>
-    <p>Iris lists what it could not copy exactly, so you know where to look.</p>
-  </div>
-  <div class="three limits">
-    <div><h3 class="ok">Works</h3><ul><li>Editable text, line breaks and links</li><li>Images and inline SVG vectors</li><li>Borders, corners and shadows</li><li>Linear, radial and conic gradients</li><li>Rotation, scale and opacity</li></ul></div>
-    <div><h3 class="mid">Approximate</h3><ul><li>Fonts you do not have installed</li><li>Some image crops and positions</li><li>Oval corners</li><li>Text position in form fields</li><li>3D transforms</li></ul></div>
-    <div><h3 class="no">Not supported yet</h3><ul><li>Video, canvas and iframes</li><li>Skew and flips</li><li>CSS masks, clip-path and most filters</li><li>Gradient text and repeating gradients</li></ul></div>
+  <h2 id="limits-h">What to expect. <span>Iris lists what it could not copy exactly.</span></h2>
+  <div class="cells limits">
+    <div><h3 class="ok">Works</h3><ul><li>Editable text, line breaks and links</li><li>Images and inline SVG vectors</li><li>Borders, corners and shadows</li><li>Linear, radial and conic gradients</li><li>Gradient text</li><li>Rotation, scale and opacity</li></ul></div>
+    <div><h3 class="mid">Approximate</h3><ul><li>Fonts you do not have installed</li><li>Some image crops</li><li>Oval corners</li><li>Text position in form fields</li><li>3D transforms</li></ul></div>
+    <div><h3 class="no">Not supported yet</h3><ul><li>Video, canvas and iframes</li><li>Skew and flips</li><li>CSS masks and most filters</li><li>Clip-path shapes other than <code>inset()</code></li><li><code>repeating-*</code> gradients</li></ul></div>
   </div>
 </section>
 
-<section id="privacy" aria-labelledby="privacy-h" class="split">
-  <div>
-    <h2 id="privacy-h">Privacy</h2>
-    <p>There is no Iris server. Captures are made in Chrome and stay on your computer until you share them.</p>
+<section id="privacy" aria-labelledby="privacy-h">
+  <h2 id="privacy-h">There is no Iris server. <span>Captures stay on your computer until you share them.</span></h2>
+  <div class="cells pair">
+    <div class="text">
+      <h3>What Iris does</h3>
+      <ul>
+        <li>There is no account.</li>
+        <li>The Figma plugin has no network access.</li>
+        <li>Iris may request a page’s images again from the site that hosts them, so it can include them in the capture.</li>
+      </ul>
+    </div>
+    <div class="text">
+      <h3>Why Chrome asks for broad permissions</h3>
+      <ul>
+        <li><b>Debugger</b> reads the exact layout, styles and fonts of the page. It also triggers the debugging bar.</li>
+        <li><b>All sites</b> lets Iris work on the page you choose and fetch its images.</li>
+      </ul>
+    </div>
   </div>
-  <div>
-    <ul>
-      <li>No account.</li>
-      <li>The Figma plugin has no network access.</li>
-      <li>Iris may request a page’s images again from the site that hosts them, so it can include them in the capture.</li>
-    </ul>
-    <h3>Why Chrome asks for broad permissions</h3>
-    <ul>
-      <li><b>Debugger</b> reads the exact layout, styles and fonts of the page. It also triggers the debugging bar.</li>
-      <li><b>All sites</b> lets Iris work on the page you choose and fetch its images.</li>
-    </ul>
-    <p class="warn">A capture contains the page’s text, images and a screenshot. Do not share captures of private or signed-in pages.</p>
-  </div>
+  <p class="warn">A capture contains the page’s text, images and a screenshot. Do not share captures of private or signed-in pages.</p>
 </section>
 
 <section id="problems" aria-labelledby="problems-h">
-  <h2 id="problems-h">Problems</h2>
+  <h2 id="problems-h">Problems. <span>And how to fix them.</span></h2>
   <dl class="fixes">
     <div><dt>Load unpacked is missing</dt><dd>Turn on <b>Developer mode</b>.</dd></div>
     <div><dt>Chrome says the manifest is missing</dt><dd>Select the <code>extension</code> folder itself, not <code>iris</code> or the zip.</dd></div>
@@ -270,20 +294,40 @@
   </div>
 </section>
 
-<section id="bug" aria-labelledby="bug-h" class="split">
-  <h2 id="bug-h">Report a bug</h2>
-  <div>
+<section class="cells pair last" aria-label="Updates and bugs">
+  <div class="text" id="update">
+    <h2>Update Iris</h2>
+    <p>Alpha versions do not update themselves. Always update both parts together.</p>
+    <ol>
+      <li>Download the new zip.</li>
+      <li>Replace the files in your existing <code>iris</code> folder.</li>
+      <li>In <code>chrome://extensions</code>, click the reload icon on Iris. Refresh any open pages.</li>
+      <li>In Figma, close the plugin and run it again.</li>
+    </ol>
+  </div>
+  <div class="text" id="bug">
+    <h2>Report a bug</h2>
     <p>Send the page URL, the capture JSON, a screenshot of the Figma result and the warnings list. Leave out the JSON if the page is private.</p>
     <a class="btn" href="https://github.com/anorexus/iris/issues">Report a bug on GitHub</a>
+  </div>
+</section>
+
+<section class="close">
+  <h2>Bring the web into Figma</h2>
+  <div class="actions">
+    <a class="btn primary" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download Iris alpha</a>
+    <a class="btn" href="#install">Read the install guide</a>
   </div>
 </section>
 </main>
 
 <footer>
-  <span class="brand"><img src="img/logo.svg" width="24" height="24" alt="">Iris alpha</span>
-  <a href="https://github.com/anorexus">GitHub</a>
-  <a href="https://github.com/anorexus/iris/blob/main/THIRD_PARTY_NOTICES.md">Credits</a>
-  <span>© 2026 Anorexus. Not affiliated with Figma or Google.</span>
+  <a class="brand" href="#top" aria-label="Iris, back to top"><img src="img/logo.svg" width="28" height="28" alt=""></a>
+  <div><h3>Iris</h3><a href="#features">Features</a><a href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download</a><a href="https://github.com/anorexus/iris/releases">Release notes</a></div>
+  <div><h3>Guide</h3><a href="#install">Install</a><a href="#use">Use</a><a href="#update">Update</a></div>
+  <div><h3>Help</h3><a href="#problems">Problems</a><a href="#faq">FAQ</a><a href="#bug">Report a bug</a></div>
+  <div><h3>Project</h3><a href="https://github.com/anorexus">GitHub</a><a href="#privacy">Privacy</a><a href="https://github.com/anorexus/iris/blob/main/THIRD_PARTY_NOTICES.md">Credits</a></div>
+  <p>Iris is an independent extension and plugin built for Google Chrome and the Figma platform. It is not affiliated with, endorsed by, or sponsored by Figma, Inc. or Google LLC. Figma is a trademark of Figma, Inc. Google Chrome is a trademark of Google LLC. Your captures are processed locally, and Iris never uploads them. © 2026 Anorexus. All rights reserved.</p>
 </footer>
 <script src="layers.js"></script>
 <script src="page.js"></script>

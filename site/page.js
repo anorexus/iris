@@ -10,7 +10,7 @@ const rows = LAYERS.map(([depth, type, name], i) => {
   b.type = 'button';
   b.style.paddingLeft = `${8 + depth * 10}px`;
   for (const text of [type, name]) b.append(Object.assign(document.createElement('span'), { textContent: text }));
-  for (const ev of ['pointerenter', 'focus', 'click']) b.addEventListener(ev, () => select(i, false));
+  for (const ev of ['pointerenter', 'focus', 'click']) b.addEventListener(ev, () => { stopTour(); select(i, false); });
   li.append(b);
   list.append(li);
   return b;
@@ -23,11 +23,16 @@ function select(i, reveal) {
   mark.style.cssText = `left:${(x / W) * 100}%;top:${(y / H) * 100}%;width:${(w / W) * 100}%;height:${(h / H) * 100}%`;
   mark.classList.toggle('inside', y < 40); // no room above
   mark.firstElementChild.textContent = type === 'text' ? 'text' : name;
+  // Same precision as the Iris result tab.
+  for (const [k, v] of Object.entries({ name, type, x, y, w, h })) {
+    document.getElementById(`in-${k}`).textContent = typeof v === 'number' ? String(+v.toFixed(3)) : v;
+  }
   // Scroll only the list, never the page.
   if (reveal) list.scrollTop = rows[i].offsetTop - list.clientHeight / 2;
 }
 
 function pick(e) {
+  stopTour();
   const r = canvas.getBoundingClientRect();
   const px = ((e.clientX - r.left) / r.width) * W;
   const py = ((e.clientY - r.top) / r.height) * H;
@@ -37,7 +42,19 @@ function pick(e) {
 }
 canvas.addEventListener('pointermove', pick);
 canvas.addEventListener('pointerdown', pick);
-select(LAYERS.findIndex(([, type, name]) => type === 'text' && name.startsWith('Kayaks for')), true);
+
+// Show a few layers once, then rest on the headline. Any interaction ends it.
+const find = (t, n) => LAYERS.findIndex(([, type, name]) => type === t && name.startsWith(n));
+const stops = [find('svg', 'fjord'), find('frame', 'buy'), find('frame', 'card'), find('text', 'Kayaks for')].filter((i) => i >= 0);
+let tour = 0;
+function stopTour() { clearInterval(tour); }
+select(stops.at(-1), true);
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  tour = setInterval(() => {
+    select(stops.shift(), true);
+    if (!stops.length) stopTour();
+  }, 1200);
+}
 
 // Install steps: remember what is ticked. Storage can be blocked; the page works without it.
 for (const box of document.querySelectorAll('.done input')) {

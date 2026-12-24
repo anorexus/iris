@@ -19,7 +19,7 @@ Current phase: **Phase 3 (precision) complete and approved.** Image import added
   - `snapshot.ts`: indexed DOMSnapshot; `build.ts`: snapshot to IR; `css.ts`: computed-value parsers; `page-fns.ts`: functions run in the page (must be self-contained, they are sent as source text)
 - `packages/extension/src`: `background.ts` (worker), `picker.ts` (injected), `popup.ts`, `viewer.ts` (debug view), `store.ts` (IndexedDB)
 - `packages/plugin`: Figma plugin. `manifest.json` (import this in Figma desktop), `src/main.ts` (sandbox entry, the only file using the `figma` global), `src/builder.ts` (IR to nodes, Figma API injected), `src/paints.ts` (gradients and shadows, pure), `src/autofit.ts` (text auto-correct), `src/autolayout.ts` (optional auto layout: rows, columns, wraps, grids and nested groups for uneven gaps, with hug and fill; inferred from built geometry), `src/diff.ts` (pixel compare, pure), `src/fonts.ts` (font matching/report), `src/ui.*` (bundled into one `dist/ui.html`)
-- `site/`: static landing page (no build step), deployed to GitHub Pages by `.github/workflows/pages.yml` on push to `main`; `site/demo` is the sample page shown in it.
+- `site/`: static landing page (no build step), deployed to GitHub Pages by `.github/workflows/pages.yml` on push to `main`; `site/demo` is the sample page shown in it. `site/freya.css` holds the Freya tokens and components it uses (copied from the `freya` repo); `site/style.css` is layout only and takes colour, type and motion from those tokens.
 - `fixtures/`: test pages; `tests/`: Vitest suites and snapshots; `tests/results.md`: results per phase
 
 ## Conventions

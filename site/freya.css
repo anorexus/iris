@@ -1,0 +1,167 @@
+/* Freya design system. Tokens copied from freya/library/src/tokens.css (only what the page uses). Do not add page styles here. */
+:root {
+  --neutral-0: #FFFFFF;
+  --neutral-110: #18181A;
+  --neutral-130: #0E0E10;
+  --neutral-140: #020203;
+  --neutral-150: #000000;
+  --teal-50: #009688;
+  --teal-80: #00695C;
+  --green-50: #4CAF50;
+  --lightgreen-50: #8BC34A;
+  --background-primary: var(--neutral-110);
+  --background-secondary: var(--neutral-130);
+  --background-tertiary: var(--neutral-140);
+  --background-quaternary: var(--neutral-150);
+  --outline-low: #FFFFFF14;
+  --outline-medium: #FFFFFF3D;
+  --outline-high: #FFFFFF7A;
+  --outline-low-hover: #FFFFFF29;
+  --outline-medium-hover: #FFFFFF52;
+  --typography-title: #E8E8E8;
+  --typography-body: #8C8C8D;
+  --typography-tertiary: #5D5D5F;
+  --typography-positive: #4CAF50;
+  --typography-warning: #FBC02D;
+  --typography-negative: #E91E63;
+  --typography-fill-pill-positive: #4CAF503D;
+  --typography-fill-pill-warning: #FBC02D3D;
+  --typography-fill-pill-negative: #E91E633D;
+  --fill-secondary: #BABABA;
+  --fill-tertiary: #8C8C8D;
+  --fill-quaternary: #5D5D5F;
+  --fill-quinary: #2F2F31;
+  --fill-warning: #FBC02D;
+  --font-family-sans: "Manrope", sans-serif;
+  --font-family-numeric: "Space Grotesk", sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --type-display-m-family: "Manrope", sans-serif;
+  --type-display-m-weight: 600;
+  --type-display-m-size: 48px;
+  --type-display-m-line: 56px;
+  --type-display-l-family: "Manrope", sans-serif;
+  --type-display-l-weight: 600;
+  --type-display-l-size: 60px;
+  --type-display-l-line: 68px;
+  --type-display-xl-family: "Manrope", sans-serif;
+  --type-display-xl-weight: 600;
+  --type-display-xl-size: 72px;
+  --type-display-xl-line: 80px;
+  --type-heading-h1-family: "Manrope", sans-serif;
+  --type-heading-h1-weight: 600;
+  --type-heading-h1-size: 40px;
+  --type-heading-h1-line: 48px;
+  --type-heading-h2-family: "Manrope", sans-serif;
+  --type-heading-h2-weight: 600;
+  --type-heading-h2-size: 32px;
+  --type-heading-h2-line: 40px;
+  --type-heading-h4-family: "Manrope", sans-serif;
+  --type-heading-h4-weight: 600;
+  --type-heading-h4-size: 24px;
+  --type-heading-h4-line: 32px;
+  --type-title-m-family: "Manrope", sans-serif;
+  --type-title-m-weight: 500;
+  --type-title-m-size: 16px;
+  --type-title-m-line: 24px;
+  --type-title-l-family: "Manrope", sans-serif;
+  --type-title-l-weight: 600;
+  --type-title-l-size: 20px;
+  --type-title-l-line: 28px;
+  --type-body-xs-family: "Manrope", sans-serif;
+  --type-body-xs-weight: 400;
+  --type-body-xs-size: 13px;
+  --type-body-xs-line: 18px;
+  --type-body-s-family: "Manrope", sans-serif;
+  --type-body-s-weight: 400;
+  --type-body-s-size: 14px;
+  --type-body-s-line: 20px;
+  --type-body-s-medium-family: "Manrope", sans-serif;
+  --type-body-s-medium-weight: 500;
+  --type-body-s-medium-size: 14px;
+  --type-body-s-medium-line: 20px;
+  --type-body-m-family: "Manrope", sans-serif;
+  --type-body-m-weight: 400;
+  --type-body-m-size: 16px;
+  --type-body-m-line: 24px;
+  --type-body-m-medium-family: "Manrope", sans-serif;
+  --type-body-m-medium-weight: 500;
+  --type-body-m-medium-size: 16px;
+  --type-body-m-medium-line: 24px;
+  --type-body-l-family: "Manrope", sans-serif;
+  --type-body-l-weight: 400;
+  --type-body-l-size: 18px;
+  --type-body-l-line: 28px;
+  --type-label-s-family: "Manrope", sans-serif;
+  --type-label-s-weight: 600;
+  --type-label-s-size: 12px;
+  --type-label-s-line: 16px;
+  --type-label-m-family: "Manrope", sans-serif;
+  --type-label-m-weight: 600;
+  --type-label-m-size: 13px;
+  --type-label-m-line: 18px;
+  --type-label-l-family: "Manrope", sans-serif;
+  --type-label-l-weight: 600;
+  --type-label-l-size: 14px;
+  --type-label-l-line: 20px;
+  --type-numeric-xs-family: "Space Grotesk", sans-serif;
+  --type-numeric-xs-weight: 500;
+  --type-numeric-xs-size: 12px;
+  --type-numeric-xs-line: 16px;
+  --type-numeric-s-family: "Space Grotesk", sans-serif;
+  --type-numeric-s-weight: 500;
+  --type-numeric-s-size: 14px;
+  --type-numeric-s-line: 18px;
+  --type-numeric-xl-family: "Space Grotesk", sans-serif;
+  --type-numeric-xl-weight: 300;
+  --type-numeric-xl-size: 32px;
+  --type-numeric-xl-line: 40px;
+  --duration: 0.2s;
+  --ease: ease;
+  --background-ground: var(--background-quaternary);
+  --liq-accent: var(--teal-50);
+  --liq-warning: var(--fill-warning);
+  --liq-accent-soft: color-mix(in srgb, var(--teal-50) 24%, transparent);
+  --liq-shadow-high: 0 4px 12px rgba(0, 0, 0, 0.32);
+  --liq-glow-top-low: inset 0 1px 2px rgba(255, 255, 255, 0.04);
+  --liq-glow-bottom-low: 0 1px 1px rgba(255, 255, 255, 0.08);
+  --liq-glow-inside-high: inset 0 0 4px rgba(255, 255, 255, 0.24);
+}
+
+/* Components, ported from freya/library/src/components: Button.css, Pill.css, ProgressBar.css, Notification.css. */
+.fy-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;height:40px;padding:8px 12px;border:1px solid var(--outline-low);border-radius:32px;background:var(--background-primary);color:var(--typography-title);font:var(--type-label-m-weight) var(--type-label-m-size)/var(--type-label-m-line) var(--font-family-sans);text-decoration:none;white-space:nowrap;cursor:pointer;transition:background var(--duration) var(--ease),box-shadow var(--duration) var(--ease),border-color var(--duration) var(--ease),color var(--duration) var(--ease)}
+.fy-btn:active{border-color:var(--outline-low);background:var(--background-primary);box-shadow:inset 0 0 4px rgba(0,0,0,.24)}
+.fy-btn.is-primary{border-color:var(--outline-medium);background:linear-gradient(to bottom,rgba(255,255,255,.12),rgba(255,255,255,.32));box-shadow:var(--liq-glow-inside-high)}
+.fy-btn.is-primary:active{border-color:var(--outline-low);background:linear-gradient(to bottom,rgba(255,255,255,.04),rgba(255,255,255,.08));color:var(--typography-tertiary)}
+.fy-btn.has-icon-left{padding-left:8px}
+.fy-btn.has-icon-right{padding-right:8px}
+.fy-btn img{width:16px;height:16px}
+@media (hover:hover) and (width >= 1024px){
+  .fy-btn:hover{border-color:var(--outline-low-hover)}
+  .fy-btn.is-primary:hover{border-color:var(--outline-medium-hover)}
+}
+
+.pill{display:inline-flex;flex:none;align-items:center;gap:4px;padding:4px 8px;border-radius:32px;background:var(--fill-quinary);box-shadow:inset 0 1px 2px rgba(255,255,255,.12);color:var(--typography-title);font:var(--type-label-s-weight) var(--type-label-s-size)/var(--type-label-s-line) var(--font-family-sans);white-space:nowrap}
+.pill.is-numeric{font:var(--type-numeric-xs-weight) var(--type-numeric-xs-size)/var(--type-numeric-xs-line) var(--font-family-numeric)}
+.pill.is-positive{background:var(--typography-fill-pill-positive);color:var(--typography-positive)}
+.pill.is-warning{background:var(--typography-fill-pill-warning);color:var(--typography-warning)}
+.pill.is-negative{background:var(--typography-fill-pill-negative);color:var(--typography-negative)}
+
+.progress-bar{position:relative;height:12px;border-radius:32px;background:var(--background-primary)}
+.progress-bar-fill{position:absolute;top:0;left:0;height:12px;max-width:100%;border-radius:32px}
+.progress-bar-fill.is-positive{--bar-stroke-start:color-mix(in srgb,var(--lightgreen-50) 4%,transparent);--bar-stroke-end:color-mix(in srgb,var(--green-50) 72%,transparent);background:linear-gradient(90deg,color-mix(in srgb,var(--lightgreen-50) 8%,transparent),color-mix(in srgb,var(--green-50) 48%,transparent))}
+.progress-bar-fill::after{content:"";position:absolute;inset:0;padding:.5px;border-radius:inherit;background:linear-gradient(90deg,var(--bar-stroke-start),var(--bar-stroke-end));mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+
+.note{padding:8px 16px 8px 24px;border-radius:16px;background:color-mix(in srgb,var(--note) 24%,transparent);box-shadow:0 2px 2px rgba(0,0,0,.24),inset 0 1px 1px rgba(255,255,255,.12);color:var(--note);font:var(--type-body-s-weight) var(--type-body-s-size)/var(--type-body-s-line) var(--font-family-sans)}
+.note.is-notice{--note:var(--liq-warning)}
+.note strong{color:inherit}
+
+/* Checkbox (AddTransactionCardV2.css). Follows a visually hidden input. */
+.fy-check{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:3px;border-radius:8px;background:var(--background-secondary);box-shadow:var(--liq-glow-bottom-low)}
+.fy-check::before{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(to bottom,rgba(255,255,255,.24),rgba(255,255,255,.48));content:""}
+.fy-check-fill{position:relative;display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:5px;background:linear-gradient(to bottom,#fff,#c9c9c9)}
+.fy-check::before,.fy-check-fill{opacity:0;transition:opacity 200ms var(--ease)}
+.fy-check-mark{display:block;width:11px;height:8px;clip-path:inset(0 100% 0 0);transition:clip-path 0s 200ms}
+input:checked+.fy-check::before,input:checked+.fy-check .fy-check-fill{opacity:1}
+input:checked+.fy-check .fy-check-mark{clip-path:inset(0);transition:clip-path 300ms var(--ease) 120ms}
+input:focus-visible+.fy-check{outline:1px solid var(--outline-high);outline-offset:2px}

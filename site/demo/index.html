@@ -1,31 +1,33 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><title>Halden Kayaks</title><style>
-/* Sample page captured by Iris for the landing page. Fictional shop. */
-@font-face{font-family:Inter;src:url(../../fixtures/assets/inter-400.woff2);font-weight:400}
-@font-face{font-family:Inter;src:url(../../fixtures/assets/inter-700.woff2);font-weight:700}
+<html lang="en"><head><meta charset="utf-8"><title>Halden Instruments</title><style>
+/* Sample page captured by Iris for the landing page. Fictional synth maker. */
+@font-face{font-family:"Space Grotesk";src:url(../fonts/space-grotesk-300.woff2);font-weight:300}
+@font-face{font-family:"Space Grotesk";src:url(../fonts/space-grotesk-500.woff2);font-weight:500}
 *{box-sizing:border-box;margin:0}
-body{width:960px;background:#f3f7f4;color:#12312f;font:400 16px/24px Inter,sans-serif}
-header{display:flex;justify-content:space-between;align-items:center;padding:20px 40px}
-header b{font-size:20px}
+body{position:relative;width:960px;height:638px;overflow:hidden;background:#ff4f1f;color:#190b06;font:500 16px/24px "Space Grotesk",sans-serif}
+header{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:20px 32px}
+.logo{font-size:22px;letter-spacing:-.6px}
 nav{display:flex;gap:28px}
-.hero{position:relative;height:388px;margin:0 24px;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#ffcf9b,#ffe9cf)}
-.hero svg{position:absolute;inset:0}
-.hero div{position:absolute;left:40px;top:36px;width:470px}
-h1{font-size:50px;line-height:52px;letter-spacing:-1.5px;margin-bottom:16px}
-.buy{display:inline-block;margin-top:20px;padding:12px 22px;border-radius:12px;background:#d8432b;color:#fff;font-weight:700}
-.list{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:20px 24px 24px}
-article{padding:20px;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(18,49,47,.1)}
-article svg{display:block;margin-bottom:14px}
-h2{font-size:18px;line-height:24px}
-article p{color:#56706d}
+.hero{position:relative;height:424px}
+.synth{position:absolute;left:396px;top:-50px}
+.intro{position:absolute;left:32px;top:28px;width:560px}
+h1{width:520px;font-size:94px;font-weight:500;line-height:86px;letter-spacing:-5px}
+.intro p{width:250px;margin-top:28px;font-size:18px;line-height:26px}
+.buy{display:inline-block;margin-top:22px;padding:14px 24px;border-radius:32px;background:#190b06;color:#fff0da}
+.list{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0 20px}
+.card{display:flex;justify-content:space-between;align-items:flex-end;height:130px;padding:18px 20px;border-radius:24px;background:#fff0da}
+.card:nth-child(2){background:#ffc53a}
+.card:nth-child(3){background:#190b06;color:#fff0da}
+h2{font-size:76px;font-weight:500;line-height:64px;letter-spacing:-4px}
+.card p{text-align:right;line-height:20px}
 </style></head><body>
-<header><b class="logo">Halden</b><nav><span>Kayaks</span><span>Paddles</span><span>Repairs</span></nav></header>
+<header><b class="logo" style="font-weight:500">Halden</b><nav><span>Machines</span><span>Sounds</span><span>Repairs</span></nav></header>
 <section class="hero">
-<svg class="fjord" width="912" height="388" viewBox="0 0 912 388" preserveAspectRatio="none"><circle cx="690" cy="118" r="52" fill="#fff4dd"/><path d="M380 262 520 120l62 56 96-92 118 112 116-84v150z" fill="#7fb0a8"/><path d="M0 262l130-60 120 44 150-34 170 30 160-50 182 48v40H0z" fill="#3f7f7a"/><path d="M0 262h912v126H0z" fill="#1d5b5c"/><path d="M620 290h170M520 322h120M700 358h150M60 340h140" stroke="#6fa9a3" stroke-width="4" stroke-linecap="round"/><path d="M602 326q0-56 34-56t34 56z" fill="#12312f"/><circle cx="636" cy="252" r="16" fill="#ffd9b0"/><path d="M470 306q165 28 330 0-60 48-165 48T470 306z" fill="#d8432b"/><path d="M470 306q165 28 330 0-165 44-330 0z" fill="#f47b5f"/><path d="M566 330 712 244" stroke="#fff4dd" stroke-width="6" stroke-linecap="round"/></svg>
-<div class="intro"><h1>Kayaks for cold, quiet water</h1><p>Hand-built in Halden since 1974.</p><a class="buy">Find your kayak</a></div>
+<svg class="synth" width="554.4" height="495.6" viewBox="0 -60 660 590" xmlns="http://www.w3.org/2000/svg"><circle cx="330" cy="236" r="290" fill="#ff6330"/><circle cx="330" cy="236" r="232" fill="#ff7a3d"/><circle cx="330" cy="236" r="164" fill="#ff934d"/><circle cx="330" cy="236" r="96" fill="#ffae60"/><g transform="rotate(-9 330 240)"><rect x="52" y="134" width="560" height="248" rx="30" fill="#190b06" fill-opacity=".9"/><rect x="40" y="112" width="560" height="252" rx="30" fill="#d9c19a"/><rect x="40" y="104" width="560" height="248" rx="30" fill="#fff0da"/><circle cx="78" cy="160" r="4" fill="#190b06"/><circle cx="78" cy="173" r="4" fill="#190b06"/><circle cx="78" cy="186" r="4" fill="#190b06"/><circle cx="91" cy="147" r="4" fill="#190b06"/><circle cx="91" cy="160" r="4" fill="#190b06"/><circle cx="91" cy="173" r="4" fill="#190b06"/><circle cx="91" cy="186" r="4" fill="#190b06"/><circle cx="91" cy="199" r="4" fill="#190b06"/><circle cx="104" cy="134" r="4" fill="#190b06"/><circle cx="104" cy="147" r="4" fill="#190b06"/><circle cx="104" cy="160" r="4" fill="#190b06"/><circle cx="104" cy="173" r="4" fill="#190b06"/><circle cx="104" cy="186" r="4" fill="#190b06"/><circle cx="104" cy="199" r="4" fill="#190b06"/><circle cx="104" cy="212" r="4" fill="#190b06"/><circle cx="117" cy="134" r="4" fill="#190b06"/><circle cx="117" cy="147" r="4" fill="#190b06"/><circle cx="117" cy="160" r="4" fill="#190b06"/><circle cx="117" cy="173" r="4" fill="#190b06"/><circle cx="117" cy="186" r="4" fill="#190b06"/><circle cx="117" cy="199" r="4" fill="#190b06"/><circle cx="117" cy="212" r="4" fill="#190b06"/><circle cx="130" cy="134" r="4" fill="#190b06"/><circle cx="130" cy="147" r="4" fill="#190b06"/><circle cx="130" cy="160" r="4" fill="#190b06"/><circle cx="130" cy="173" r="4" fill="#190b06"/><circle cx="130" cy="186" r="4" fill="#190b06"/><circle cx="130" cy="199" r="4" fill="#190b06"/><circle cx="130" cy="212" r="4" fill="#190b06"/><circle cx="143" cy="147" r="4" fill="#190b06"/><circle cx="143" cy="160" r="4" fill="#190b06"/><circle cx="143" cy="173" r="4" fill="#190b06"/><circle cx="143" cy="186" r="4" fill="#190b06"/><circle cx="143" cy="199" r="4" fill="#190b06"/><circle cx="156" cy="160" r="4" fill="#190b06"/><circle cx="156" cy="173" r="4" fill="#190b06"/><circle cx="156" cy="186" r="4" fill="#190b06"/><rect x="188" y="128" width="184" height="92" rx="14" fill="#190b06"/><path d="M202 174c10-44 20-44 30 0s20 44 30 0 14-30 22 0 14 30 22 0 10-18 16 0 10 18 16 0 8-8 20 0" fill="none" stroke="#ffc53a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="355" cy="143" r="4" fill="#ff4f1f"/><circle cx="414" cy="163" r="26" fill="#c9b491"/><circle cx="414" cy="158" r="26" fill="#2a43ff"/><circle cx="414" cy="158" r="19" fill="none" stroke="#fff0da" stroke-opacity=".28" stroke-width="2"/><path d="M409.0 152.0L400.5 141.9" stroke="#fff0da" stroke-width="5" stroke-linecap="round"/><circle cx="480" cy="163" r="26" fill="#c9b491"/><circle cx="480" cy="158" r="26" fill="#ffc53a"/><circle cx="480" cy="158" r="19" fill="none" stroke="#190b06" stroke-opacity=".28" stroke-width="2"/><path d="M484.5 151.6L492.0 140.8" stroke="#190b06" stroke-width="5" stroke-linecap="round"/><circle cx="546" cy="163" r="26" fill="#c9b491"/><circle cx="546" cy="158" r="26" fill="#ff4f1f"/><circle cx="546" cy="158" r="19" fill="none" stroke="#fff0da" stroke-opacity=".28" stroke-width="2"/><path d="M552.8 161.9L564.2 168.5" stroke="#fff0da" stroke-width="5" stroke-linecap="round"/><rect x="392" y="204" width="44" height="8" rx="4" fill="#dcc7a3"/><rect x="458" y="204" width="44" height="8" rx="4" fill="#dcc7a3"/><rect x="524" y="204" width="44" height="8" rx="4" fill="#dcc7a3"/><rect x="64" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="64" y="240" width="55" height="40" rx="10" fill="#ff4f1f"/><rect x="129" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="129" y="240" width="55" height="40" rx="10" fill="#f0dbb6"/><rect x="194" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="194" y="240" width="55" height="40" rx="10" fill="#f0dbb6"/><rect x="259" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="259" y="240" width="55" height="40" rx="10" fill="#ff4f1f"/><rect x="324" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="324" y="240" width="55" height="40" rx="10" fill="#190b06"/><rect x="389" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="389" y="240" width="55" height="40" rx="10" fill="#f0dbb6"/><rect x="454" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="454" y="240" width="55" height="40" rx="10" fill="#ffc53a"/><rect x="519" y="245" width="55" height="40" rx="10" fill="#c9b491"/><rect x="519" y="240" width="55" height="40" rx="10" fill="#f0dbb6"/><rect x="64" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="64" y="292" width="55" height="40" rx="10" fill="#2a43ff"/><rect x="129" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="129" y="292" width="55" height="40" rx="10" fill="#f0dbb6"/><rect x="194" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="194" y="292" width="55" height="40" rx="10" fill="#f0dbb6"/><rect x="259" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="259" y="292" width="55" height="40" rx="10" fill="#ff4f1f"/><rect x="324" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="324" y="292" width="55" height="40" rx="10" fill="#190b06"/><rect x="389" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="389" y="292" width="55" height="40" rx="10" fill="#f0dbb6"/><rect x="454" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="454" y="292" width="55" height="40" rx="10" fill="#ffc53a"/><rect x="519" y="297" width="55" height="40" rx="10" fill="#c9b491"/><rect x="519" y="292" width="55" height="40" rx="10" fill="#f0dbb6"/></g></svg>
+<div class="intro"><h1>Small box, big noise</h1><p>A pocket synth for trains, roofs and kitchens.</p><a class="buy">Get the H-8</a></div>
 </section>
 <section class="list">
-<article class="card"><svg width="250" height="40" viewBox="0 0 250 40"><path d="M0 12q125 24 250 0-50 26-125 26T0 12z" fill="#d8432b"/></svg><h2>Skarv 16</h2><p>Long days, open fjord</p></article>
-<article class="card"><svg width="250" height="40" viewBox="0 0 250 40"><path d="M20 12q105 24 210 0-40 26-105 26T20 12z" fill="#e9a23b"/></svg><h2>Terne 14</h2><p>Light and easy to turn</p></article>
-<article class="card"><svg width="250" height="40" viewBox="0 0 250 40"><path d="M40 12q85 24 170 0-30 26-85 26T40 12z" fill="#1d5b5c"/></svg><h2>Lom 12</h2><p>Rivers and first trips</p></article>
+<article class="card"><h2>16</h2><p>steps to<br>play with</p></article>
+<article class="card"><h2>8</h2><p>voices<br>at once</p></article>
+<article class="card"><h2>9h</h2><p>on one<br>charge</p></article>
 </section></body></html>

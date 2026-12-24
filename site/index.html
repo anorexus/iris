@@ -8,16 +8,17 @@
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="img/icon-32.png">
 <link rel="preload" href="fonts/manrope-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="freya.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <a class="skip" href="#install">Skip to the install guide</a>
 <header class="top">
-  <a class="brand" href="#top"><img src="img/logo.svg" width="28" height="28" alt="">Iris <span class="pill">alpha</span></a>
+  <a class="brand" href="#top"><img src="img/logo.svg" width="28" height="28" alt="">Iris <span class="pill is-warning">alpha</span></a>
   <nav aria-label="Page sections">
     <a href="#features">Features</a><a href="#install">Install</a><a href="#use">Use</a><a href="#limits">Limits</a><a href="#problems">Problems</a><a href="#faq">FAQ</a>
   </nav>
-  <a class="btn primary small" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download</a>
+  <a class="fy-btn is-primary has-icon-left" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip"><img src="img/icons/download.svg" width="16" height="16" alt="">Download</a>
 </header>
 
 <main id="top">
@@ -25,9 +26,9 @@
   <h1>Turn any web page into editable Figma layers</h1>
   <p class="lead">Capture a page in Chrome. Import it in Figma. Free, with no account and no import limit.</p>
   <div class="actions">
-    <a class="btn primary" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download Iris alpha</a>
-    <a class="btn" href="#install">Read the install guide</a>
-    <p class="note">Needs Chrome 120+ and the Figma desktop app. <a href="https://github.com/anorexus/iris/releases">Release notes</a></p>
+    <a class="fy-btn is-primary has-icon-left" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip"><img src="img/icons/download.svg" width="16" height="16" alt="">Download Iris alpha</a>
+    <a class="fy-btn has-icon-right" href="#install">Read the install guide<img src="img/icons/arrow-right.svg" width="16" height="16" alt=""></a>
+    <p class="needs">Needs Chrome 120+ and the Figma desktop app. <a href="https://github.com/anorexus/iris/releases">Release notes</a></p>
   </div>
 
   <figure class="demo">
@@ -37,7 +38,7 @@
         <ul id="layers"></ul>
       </div>
       <div class="canvas" id="canvas">
-        <img src="img/demo.png" width="1920" height="1276" alt="Sample web page for a kayak shop, with a headline, a fjord illustration and three products">
+        <img src="img/demo.png" width="1920" height="1276" alt="Sample web page for a pocket synth, with a large headline, a drawing of the synth and three spec cards">
         <div id="mark" hidden><span></span></div>
       </div>
       <div class="inspect">
@@ -70,25 +71,25 @@
   <div class="cells features">
     <article>
       <div class="art type" aria-hidden="true">
-        <div class="crop"></div>
-        <ul><li>Inter</li><li>Bold</li><li>50 / 52</li></ul>
+        <div class="crop">Small box, big noise</div>
+        <div class="specs"><span class="pill">Space Grotesk</span><span class="pill">Medium</span><span class="pill is-numeric">94 / 86</span></div>
       </div>
       <p class="cap"><b>Text stays text.</b> With its font, size, line breaks and links.</p>
     </article>
     <article>
       <div class="art" aria-hidden="true">
-        <svg class="boat" viewBox="440 225 390 150"><path d="M602 326q0-56 34-56t34 56z" fill="#3f7f7a"/><circle cx="636" cy="252" r="16" fill="#ffd9b0"/><path d="M470 306q165 28 330 0-60 48-165 48T470 306z" fill="#d8432b"/><path d="M470 306q165 28 330 0-165 44-330 0z" fill="#f47b5f"/><path d="M566 330 712 244" stroke="#fff4dd" stroke-width="6" stroke-linecap="round"/><path class="path" d="M470 306q165 28 330 0-60 48-165 48T470 306z"/><path class="pt" d="M466 302h8v8h-8zM796 302h8v8h-8zM631 350h8v8h-8z"/></svg>
+        <svg class="wave" viewBox="0 0 330 180"><rect width="330" height="180" rx="26" fill="#190b06"/><path d="M30 90C50 10 70 10 95 90S140 160 160 90 195 40 215 90 245 125 262 90 285 70 300 84" fill="none" stroke="#ffc53a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="302" cy="28" r="7" fill="#ff4f1f"/><path class="path" d="M30 90C50 10 70 10 95 90S140 160 160 90 195 40 215 90 245 125 262 90 285 70 300 84"/><path class="path" d="M70 10 95 90 120 170"/><circle class="pt" cx="70" cy="10" r="4"/><circle class="pt" cx="120" cy="170" r="4"/><path class="pt" d="M25 85h10v10h-10zM90 85h10v10h-10zM155 85h10v10h-10zM210 85h10v10h-10zM257 85h10v10h-10zM295 79h10v10h-10z"/></svg>
       </div>
       <p class="cap"><b>Vectors stay vectors.</b> Inline SVGs arrive as paths you can edit.</p>
     </article>
     <article>
       <div class="art auto" aria-hidden="true">
-        <div><i style="--c:#d8432b"></i><em>16</em><i style="--c:#e9a23b"></i><em>16</em><i style="--c:#3f7f7a"></i></div>
+        <div><i style="--c:#fff0da"></i><em>12</em><i style="--c:#ffc53a"></i><em>12</em><i style="--c:#ff4f1f"></i></div>
       </div>
       <p class="cap"><b>Auto layout, if you want it.</b> Rows, columns, wraps and grids that hug and fill.</p>
     </article>
     <article class="wide">
-      <div class="art picker"><img src="img/picker.png" width="1920" height="1276" loading="lazy" alt="A product card outlined in green on the sample page, with the Iris selection bar below"></div>
+      <div class="art picker"><img src="img/picker.png" width="1920" height="1276" loading="lazy" alt="A spec card outlined in green on the sample page, with the Iris selection bar below"></div>
       <div class="cap keyed" id="selection">
         <p><b>Take one element.</b> Choose Capture selection, click the element, then click Capture. Or use the keyboard.</p>
         <dl class="keys">
@@ -103,9 +104,9 @@
       <div class="art score">
         <p>Match score on three Iris test pages</p>
         <dl>
-          <div style="--v:97.3%"><dt>Typography</dt><dd>97.3%</dd></div>
-          <div style="--v:96.3%"><dt>Landing page</dt><dd>96.3%</dd></div>
-          <div style="--v:93.1%"><dt>Card</dt><dd>93.1%</dd></div>
+          <div><dt>Typography</dt><dd>97.3%</dd><dd class="progress-bar" aria-hidden="true"><span class="progress-bar-fill is-positive" style="width:97.3%"></span></dd></div>
+          <div><dt>Landing page</dt><dd>96.3%</dd><dd class="progress-bar" aria-hidden="true"><span class="progress-bar-fill is-positive" style="width:96.3%"></span></dd></div>
+          <div><dt>Card</dt><dd>93.1%</dd><dd class="progress-bar" aria-hidden="true"><span class="progress-bar-fill is-positive" style="width:93.1%"></span></dd></div>
         </dl>
       </div>
       <p class="cap"><b>It checks its own work.</b> Each import gets a match score, a map of the differences and a list of anything Iris could not copy.</p>
@@ -133,8 +134,8 @@
         <li>Unzip it. On Windows, right-click it and choose <b>Extract All</b>.</li>
         <li>Move the <code>iris</code> folder somewhere permanent, such as Documents.</li>
       </ol>
-      <p class="warn"><strong>Do not move or delete this folder later.</strong> Chrome and Figma load Iris from it.</p>
-      <label class="done"><input type="checkbox" id="done-1"><span>Done when you see <code>extension</code> and <code>plugin</code> inside the <code>iris</code> folder.</span></label>
+      <p class="note is-notice"><strong>Do not move or delete this folder later.</strong> Chrome and Figma load Iris from it.</p>
+      <label class="done"><input type="checkbox" id="done-1"><span class="fy-check" aria-hidden="true"><span class="fy-check-fill"><img class="fy-check-mark" src="img/icons/checkmark-stroke.svg" alt=""></span></span><span>Done when you see <code>extension</code> and <code>plugin</code> inside the <code>iris</code> folder.</span></label>
     </div>
     <div class="shot tree" role="img" aria-label="The iris folder contains an extension folder, a plugin folder with manifest.json, and README.txt">
       <ul>
@@ -155,13 +156,13 @@
       <h3>Step 2: Add the extension to Chrome</h3>
       <ol>
         <li>Paste this in the address bar and press Enter:
-          <span class="copy"><code>chrome://extensions</code><button type="button" class="btn small" data-copy="chrome://extensions">Copy</button></span></li>
+          <span class="copy"><code>chrome://extensions</code><button type="button" class="fy-btn has-icon-left" data-copy="chrome://extensions"><img src="img/icons/copy.svg" width="16" height="16" alt=""><span>Copy</span></button></span></li>
         <li>Turn on <b>Developer mode</b> (top right). Leave it on.</li>
         <li>Click <b>Load unpacked</b>.</li>
         <li>Select the <code>extension</code> folder.</li>
         <li>Click the puzzle icon in the toolbar and pin <b>Iris</b>.</li>
       </ol>
-      <label class="done"><input type="checkbox" id="done-2"><span>Done when the Iris icon is in your toolbar.</span></label>
+      <label class="done"><input type="checkbox" id="done-2"><span class="fy-check" aria-hidden="true"><span class="fy-check-fill"><img class="fy-check-mark" src="img/icons/checkmark-stroke.svg" alt=""></span></span><span>Done when the Iris icon is in your toolbar.</span></label>
     </div>
     <figure class="shot">
       <div class="pins">
@@ -180,7 +181,7 @@
         <li>Go to <b>Plugins → Development → Import plugin from manifest…</b></li>
         <li>Open the <code>plugin</code> folder and select <code>manifest.json</code>.</li>
       </ol>
-      <label class="done"><input type="checkbox" id="done-3"><span>Done when <b>Iris – HTML import for Figma</b> appears under <b>Plugins → Development</b>.</span></label>
+      <label class="done"><input type="checkbox" id="done-3"><span class="fy-check" aria-hidden="true"><span class="fy-check-fill"><img class="fy-check-mark" src="img/icons/checkmark-stroke.svg" alt=""></span></span><span>Done when <b>Iris – HTML import for Figma</b> appears under <b>Plugins → Development</b>.</span></label>
     </div>
     <figure class="shot">
       <div class="menus" aria-hidden="true">
@@ -206,7 +207,7 @@
         <li>Click the Iris icon.</li>
         <li>Choose <b>Capture full page</b> or <b>Capture selection</b>.</li>
       </ol>
-      <p class="warn">Chrome shows a “started debugging this browser” bar while Iris works. This is expected. Leave it open.</p>
+      <p class="note is-notice">Chrome shows a “started debugging this browser” bar while Iris works. This is expected. Leave it open.</p>
       </div>
     </article>
     <article>
@@ -239,9 +240,9 @@
 <section id="limits" aria-labelledby="limits-h">
   <h2 id="limits-h">What to expect. <span>Iris lists what it could not copy exactly.</span></h2>
   <div class="cells limits">
-    <div><h3 class="ok">Works</h3><ul><li>Editable text, line breaks and links</li><li>Images and inline SVG vectors</li><li>Borders, corners and shadows</li><li>Linear, radial and conic gradients</li><li>Gradient text</li><li>Rotation, scale and opacity</li></ul></div>
-    <div><h3 class="mid">Approximate</h3><ul><li>Fonts you do not have installed</li><li>Some image crops</li><li>Oval corners</li><li>Text position in form fields</li><li>3D transforms</li></ul></div>
-    <div><h3 class="no">Not supported yet</h3><ul><li>Video, canvas and iframes</li><li>Skew and flips</li><li>CSS masks and most filters</li><li>Clip-path shapes other than <code>inset()</code></li><li><code>repeating-*</code> gradients</li></ul></div>
+    <div><h3 class="pill is-positive">Works</h3><ul><li>Editable text, line breaks and links</li><li>Images and inline SVG vectors</li><li>Borders, corners and shadows</li><li>Linear, radial and conic gradients</li><li>Gradient text</li><li>Rotation, scale and opacity</li></ul></div>
+    <div><h3 class="pill is-warning">Approximate</h3><ul><li>Fonts you do not have installed</li><li>Some image crops</li><li>Oval corners</li><li>Text position in form fields</li><li>3D transforms</li></ul></div>
+    <div><h3 class="pill is-negative">Not supported yet</h3><ul><li>Video, canvas and iframes</li><li>Skew and flips</li><li>CSS masks and most filters</li><li>Clip-path shapes other than <code>inset()</code></li><li><code>repeating-*</code> gradients</li></ul></div>
   </div>
 </section>
 
@@ -264,7 +265,7 @@
       </ul>
     </div>
   </div>
-  <p class="warn">A capture contains the page’s text, images and a screenshot. Do not share captures of private or signed-in pages.</p>
+  <p class="note is-notice">A capture contains the page’s text, images and a screenshot. Do not share captures of private or signed-in pages.</p>
 </section>
 
 <section id="problems" aria-labelledby="problems-h">
@@ -308,15 +309,15 @@
   <div class="text" id="bug">
     <h2>Report a bug</h2>
     <p>Send the page URL, the capture JSON, a screenshot of the Figma result and the warnings list. Leave out the JSON if the page is private.</p>
-    <a class="btn" href="https://github.com/anorexus/iris/issues">Report a bug on GitHub</a>
+    <a class="fy-btn has-icon-right" href="https://github.com/anorexus/iris/issues">Report a bug on GitHub<img src="img/icons/arrow-right.svg" width="16" height="16" alt=""></a>
   </div>
 </section>
 
 <section class="close">
   <h2>Bring the web into Figma</h2>
   <div class="actions">
-    <a class="btn primary" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip">Download Iris alpha</a>
-    <a class="btn" href="#install">Read the install guide</a>
+    <a class="fy-btn is-primary has-icon-left" href="https://github.com/anorexus/iris/releases/latest/download/iris-alpha.zip"><img src="img/icons/download.svg" width="16" height="16" alt="">Download Iris alpha</a>
+    <a class="fy-btn has-icon-right" href="#install">Read the install guide<img src="img/icons/arrow-right.svg" width="16" height="16" alt=""></a>
   </div>
 </section>
 </main>

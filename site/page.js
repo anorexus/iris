@@ -45,7 +45,7 @@ canvas.addEventListener('pointerdown', pick);
 
 // Show a few layers once, then rest on the headline. Any interaction ends it.
 const find = (t, n) => LAYERS.findIndex(([, type, name]) => type === t && name.startsWith(n));
-const stops = [find('svg', 'fjord'), find('frame', 'buy'), find('frame', 'card'), find('text', 'Kayaks for')].filter((i) => i >= 0);
+const stops = [find('svg', 'synth'), find('frame', 'buy'), find('frame', 'card'), find('text', 'Small box')].filter((i) => i >= 0);
 let tour = 0;
 function stopTour() { clearInterval(tour); }
 select(stops.at(-1), true);
@@ -66,7 +66,8 @@ for (const box of document.querySelectorAll('.done input')) {
 
 for (const b of document.querySelectorAll('[data-copy]')) {
   b.addEventListener('click', async () => {
-    b.textContent = await navigator.clipboard.writeText(b.dataset.copy).then(() => 'Copied', () => 'Copy failed');
-    setTimeout(() => (b.textContent = 'Copy'), 1500);
+    const label = b.querySelector('span');
+    label.textContent = await navigator.clipboard.writeText(b.dataset.copy).then(() => 'Copied', () => 'Copy failed');
+    setTimeout(() => (label.textContent = 'Copy'), 1500);
   });
 }

@@ -25,13 +25,18 @@ async function shot(page: Page, name: string): Promise<void> {
 
 await mkdir(IMG, { recursive: true });
 await mkdir(path.join(SITE, 'fonts'), { recursive: true });
+await mkdir(path.join(IMG, 'icons'), { recursive: true });
+for (const i of ['arrow-right', 'checkmark-stroke', 'copy', 'download']) await copyFile(path.join(ROOT, `assets/${i}.svg`), path.join(IMG, `icons/${i}.svg`));
 for (const w of [400, 500, 600]) await copyFile(path.join(DIST, `fonts/manrope-${w}.woff2`), path.join(SITE, `fonts/manrope-${w}.woff2`));
+// Space Grotesk is a dev dependency only: the landing page and its demo use it.
+for (const w of [300, 500]) await copyFile(path.join(ROOT, `node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-${w}-normal.woff2`), path.join(SITE, `fonts/space-grotesk-${w}.woff2`));
 await copyFile(path.join(ROOT, 'assets/logomark-small.svg'), path.join(IMG, 'logo.svg'));
 await copyFile(path.join(ROOT, 'assets/icon-32.png'), path.join(IMG, 'icon-32.png'));
 
 const server = createServer(async (req, res) => {
   const name = decodeURIComponent(new URL(req.url || '/', 'http://x').pathname);
-  const p = path.join(ROOT, name === '/' ? 'site/demo/index.html' : name);
+  // The demo is served at /, so its ../fonts/ resolves to /fonts/.
+  const p = path.join(SITE, name === '/' ? 'demo/index.html' : name);
   try {
     const body = await readFile(p);
     res.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' }).end(body);

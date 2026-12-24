@@ -1,4 +1,5 @@
 Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 
 -----------------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007

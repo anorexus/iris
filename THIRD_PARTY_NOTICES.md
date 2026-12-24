@@ -13,6 +13,10 @@ full, import, last, screenshot, selection, warning.
 Copyright 2019 The Manrope Project Authors (https://github.com/googlefonts/manrope)
 SIL Open Font License 1.1, below.
 
+## Space Grotesk font (landing page only)
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+SIL Open Font License 1.1, below.
+
 ## Inter font (test fixtures only)
 Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
 SIL Open Font License 1.1: `fixtures/assets/inter-LICENSE.txt`.

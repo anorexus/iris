@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Videos that have not loaded</title>
+<style>html{scroll-behavior:smooth}body{margin:0}video{display:block;width:160px;height:120px}</style>
+<div style="height:3000px"></div>
+<video id="none" preload="none" muted src="assets/red.webm"></video>
+<video id="metadata" preload="metadata" muted src="assets/red.webm"></video>
+<div style="height:2000px"></div>
+<video id="lazy" muted></video>
+<video id="empty"></video>
+<script>
+const lazy = document.getElementById('lazy');
+new IntersectionObserver(([e]) => { if (e.isIntersecting && !lazy.src) lazy.src = 'assets/red.webm'; }).observe(lazy);
+</script>

@@ -464,6 +464,39 @@ function attempt(f: FrameNode, before: Snapshot[], hasStroke: boolean, plan: Pla
 
 const NO_SIDE = { width: 0, style: 'none' as const, color: { r: 0, g: 0, b: 0, a: 0 } };
 
+/** applyLayout, but an error from Figma puts the frame back as it was instead of ending the import. */
+export function tryLayout(createFrame: () => FrameNode, f: FrameNode, ir: IRFrame, children: Child[], parent: IRFrame | null, onError: (e: unknown) => void): boolean {
+  const { width, height } = f;
+  const before = children.map(({ node }) => ({ node, width: node.width, height: node.height, transform: node.relativeTransform }));
+  const made: FrameNode[] = [];
+  const create = () => {
+    const g = createFrame();
+    made.push(g);
+    return g;
+  };
+  try {
+    return applyLayout(create, f, ir, children, parent);
+  } catch (e) {
+    onError(e);
+    const safely = (step: () => void) => {
+      try {
+        step();
+      } catch {
+        // Keep restoring the rest.
+      }
+    };
+    safely(() => (f.layoutMode = 'NONE'));
+    safely(() => restoreSize(f, width, height));
+    for (const b of before) {
+      safely(() => f.appendChild(b.node));
+      safely(() => restoreSize(b.node, b.width, b.height));
+      safely(() => (b.node.relativeTransform = b.transform));
+    }
+    for (const g of made) safely(() => !g.removed && g.remove());
+    return false;
+  }
+}
+
 /**
  * Returns false, with everything where it was, when the frame has no auto layout equivalent.
  * `parent` is null for the root, which keeps the page width.

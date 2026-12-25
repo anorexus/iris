@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser, Page } from 'playwright';
 import { validateCapture, type Capture, type IRFrame, type IRImage, type IRNode, type IRText } from '../packages/ir/src';
+import { capture } from '../packages/extension/src/capture';
 import { captureFixture, launch } from './browser';
 import { filterColor, mapSvgColors, parseFilter } from '../packages/extension/src/capture/filters';
 import { buildCapture } from '../packages/plugin/src/builder';
@@ -15,7 +16,7 @@ const all = (n: IRNode): IRNode[] => [n, ...(n.type === 'frame' ? n.children.fla
 const el = (id: string) => all(c.root).find((n) => n.source.id === id);
 const text = (s: string) => all(c.root).find((n): n is IRText => n.type === 'text' && n.characters === s);
 /** RGBA of a pixel of an asset, by fraction of its size. */
-const pixel = (src: string, x: number, y: number) => page.evaluate(async ([d, x, y]) => {
+const pixel = (src: string, x: number, y: number, from = c) => page.evaluate(async ([d, x, y]) => {
   const i = new Image();
   i.src = `data:image/png;base64,${d}`;
   await i.decode();
@@ -25,7 +26,7 @@ const pixel = (src: string, x: number, y: number) => page.evaluate(async ([d, x,
   const g = cv.getContext('2d')!;
   g.drawImage(i, 0, 0);
   return [...g.getImageData(Math.floor(i.width * (x as number)), Math.floor(i.height * (y as number)), 1, 1).data];
-}, [c.assets![src].data, x, y] as const);
+}, [from.assets![src].data, x, y] as const);
 
 beforeAll(async () => {
   browser = await launch();
@@ -118,4 +119,22 @@ describe('filters', () => {
     const out = mapSvgColors('<svg><style>.a{fill:#fff;stroke:none}</style><path stroke="black"/><g fill="none"/></svg>', () => ({ r: 1, g: 0, b: 0, a: 1 }));
     expect(out).toBe('<svg fill="rgb(255, 0, 0)"><style>.a{fill:rgb(255, 0, 0);stroke:none}</style><path stroke="rgb(255, 0, 0)"/><g fill="none"/></svg>');
   });
+});
+
+describe('videos', () => {
+  it('loads videos that wait to be scrolled to, and says when one stays empty', async () => {
+    const p = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    await p.goto(new URL('../fixtures/videos.html', import.meta.url).href);
+    await p.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
+    const cdp = await p.context().newCDPSession(p);
+    const r = await capture((m, a) => cdp.send(m as never, a as never), { mode: 'full' });
+    for (const id of ['none', 'metadata', 'lazy']) {
+      const n = all(r.root).find((x) => x.source.id === id) as IRImage;
+      const [red, green, , alpha] = await pixel(n.src, 0.5, 0.5, r);
+      expect([red > 200, green < 60, alpha], id).toEqual([true, true, 255]);
+    }
+    expect(r.warnings.filter((w) => w.code === 'video-blank').map((w) => w.selector)).toEqual(['video#empty']);
+    expect(await p.evaluate(() => [window.scrollY, ...['none', 'metadata', 'lazy'].map((id) => document.getElementById(id)!.getAttribute('preload'))])).toEqual([100, 'none', 'metadata', null]);
+    await p.close();
+  }, 30_000);
 });

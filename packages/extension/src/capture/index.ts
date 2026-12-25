@@ -6,7 +6,7 @@ import { IR_VERSION, type Capture, type FontUse, type Box, type ImageAsset, type
 import { backgroundUrls, buildTree, fontSpecOf, maskUrls } from './build';
 import { firstFamily, lengthPct, plainColors, splitTop } from './css';
 import { splitFilteredSrc } from './filters';
-import { controlText, showAll, showAlone, type ControlText, fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSizes, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult } from './page-fns';
+import { controlText, showAll, showAlone, type ControlText, fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSizes, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult, videoIsBlank } from './page-fns';
 import { ROTATION_ATTR, Snap, STYLE_PROPS, type Style } from './snapshot';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -141,6 +141,9 @@ async function takeStills(send: Send, stills: Map<IRImage, number>, page: Box, a
     await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     for (const [i, [node, backendId]] of visible.entries()) {
       const { x, y, width, height } = node.box;
+      if (node.source.tag === 'video' && (await callOn<boolean>(send, backendId, videoIsBlank))) {
+        warnings.push({ code: 'video-blank', message: 'The video had not loaded, so its picture is empty. Play it, then capture again', selector: node.source.selector, severity: 'warning' });
+      }
       if (i >= MAX_STILLS || Date.now() > until || !(await callOn<boolean>(send, backendId, showAlone))) {
         missed(node);
         continue;

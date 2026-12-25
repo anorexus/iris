@@ -5,7 +5,7 @@
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
 import { fitText, pinLines } from './autofit';
-import { applyLayout, shrinks } from './autolayout';
+import { tryLayout, shrinks } from './autolayout';
 import { fontKey, type FigmaFont } from './fonts';
 import { gradientPaint, gradientWithin, shadowEffects } from './paints';
 
@@ -466,13 +466,14 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     await tick();
     if (node && ir.type === 'frame') {
       const f = node as FrameNode;
-      const children: Parameters<typeof applyLayout>[3] = [];
+      const children: Parameters<typeof tryLayout>[3] = [];
       for (const c of ir.children) {
         const child = await build(c, f, { x: ir.box.x, y: ir.box.y }, ir, parentIr);
         if (child) children.push({ ir: c, node: child as FrameNode | TextNode });
       }
+      const layoutFailed = (e: unknown) => warn('layout-failed', `Auto layout failed; layers keep their exact positions (${(e as Error)?.message || e})`, ir);
       // After the children: their final size decides the layout. A missing child would leave a hole.
-      if (opts.autoLayout && children.length === ir.children.length && applyLayout(() => api.createFrame(), f, ir, children, parentIr)) autoLayouts++;
+      if (opts.autoLayout && children.length === ir.children.length && tryLayout(() => api.createFrame(), f, ir, children, parentIr, layoutFailed)) autoLayouts++;
     } else if (!node && ir.type === 'frame') {
       // Children of a failed frame are skipped, but still count towards progress.
       done += countNodes(ir) - 1;

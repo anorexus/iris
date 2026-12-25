@@ -20,6 +20,35 @@ export type PageInfo = {
 /** Pause animations/transitions, load lazy images, wait for fonts, optionally scroll to top. */
 export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<PageInfo> {
   const w = window as any;
+  w.__irisScroll = [window.scrollX, window.scrollY];
+  // A video that has no frame yet would be photographed as nothing.
+  const videoScope = scrollToTop ? document : document.querySelector(`[${rootAttr}]`);
+  const videos = Array.from(videoScope?.querySelectorAll('video') ?? []);
+  if (videoScope instanceof HTMLVideoElement) videos.push(videoScope);
+  const waiting = videos.filter((v) => v.readyState < 2 && !v.poster && !v.error && v.offsetWidth > 1 && v.offsetHeight > 1);
+  w.__irisPreload = waiting.map((v) => [v, v.getAttribute('preload')]);
+  if (waiting.length) {
+    const until = Date.now() + 5000;
+    const pause = () => new Promise((r) => setTimeout(r, 50));
+    const hasSource = (v: HTMLVideoElement) => !!(v.currentSrc || v.srcObject || v.getAttribute('src') || v.querySelector('source[src]'));
+    for (const v of waiting) {
+      // Many pages set the source only once the video is scrolled to.
+      if (!hasSource(v)) {
+        const r = v.getBoundingClientRect();
+        window.scrollTo({ left: window.scrollX, top: r.top + window.scrollY - (window.innerHeight - r.height) / 2, behavior: 'instant' });
+        for (const stop = Math.min(until, Date.now() + 500); !hasSource(v) && Date.now() < stop; ) await pause();
+      }
+      v.preload = 'auto';
+    }
+    while (Date.now() < until && waiting.some((v) => hasSource(v) && v.readyState < 2 && !v.error && v.networkState !== 3)) await pause();
+    window.scrollTo({ left: w.__irisScroll[0], top: w.__irisScroll[1], behavior: 'instant' });
+  }
+  // Chrome paints the first frame of a video that never played only after a seek, even once it is loaded.
+  await Promise.all(videos.filter((v) => v.readyState >= 2 && v.paused && !v.poster && !v.srcObject).map((v) => new Promise((r) => {
+    v.addEventListener('seeked', r, { once: true });
+    setTimeout(r, 1000);
+    v.currentTime = v.currentTime;
+  })));
   const anims = (document as any).getAnimations ? (document as any).getAnimations() : [];
   w.__irisPaused = anims.filter((a: any) => a.playState === 'running');
   w.__irisPaused.forEach((a: any) => a.pause());
@@ -27,8 +56,7 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
   style.id = '__iris_capture_style';
   style.textContent = '*,*::before,*::after{caret-color:transparent!important}';
   document.documentElement.appendChild(style);
-  w.__irisScroll = [window.scrollX, window.scrollY];
-  if (scrollToTop) window.scrollTo(0, 0);
+  if (scrollToTop) window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
   // Images still waiting to be scrolled to would be missing from the screenshot, and can move the layout.
   const scope = scrollToTop ? document : document.querySelector(`[${rootAttr}]`);
   const lazy = Array.from(scope?.querySelectorAll<HTMLImageElement>('img[loading=lazy]') ?? []);
@@ -181,8 +209,13 @@ export function restorePage(rootAttr: string): boolean {
     else i.setAttribute('decoding', value);
   }
   w.__irisDecoding = null;
+  for (const [v, value] of w.__irisPreload || []) {
+    if (value === null) v.removeAttribute('preload');
+    else v.setAttribute('preload', value);
+  }
+  w.__irisPreload = null;
   document.getElementById('__iris_capture_style')?.remove();
-  if (w.__irisScroll) window.scrollTo(w.__irisScroll[0], w.__irisScroll[1]);
+  if (w.__irisScroll) window.scrollTo({ left: w.__irisScroll[0], top: w.__irisScroll[1], behavior: 'instant' });
   document.querySelectorAll('[' + rootAttr + ']').forEach((el) => el.removeAttribute(rootAttr));
   return true;
 }
@@ -274,6 +307,11 @@ export function showAlone(this: HTMLElement): boolean {
   w.__irisAlone = [this, this.getAttribute('style')];
   for (const [p, v] of [['visibility', 'visible'], ['opacity', '1'], ['mix-blend-mode', 'normal'], ['transition', 'none'], ['box-shadow', 'none']]) this.style.setProperty(p, v, 'important');
   return true;
+}
+
+/** True for a video with no frame or poster to show. */
+export function videoIsBlank(this: HTMLElement): boolean {
+  return this instanceof HTMLVideoElement && this.readyState < 2 && !this.poster;
 }
 
 /** Undo showAlone; `done` also brings the rest of the page back. */

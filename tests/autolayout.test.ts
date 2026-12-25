@@ -253,3 +253,26 @@ describe('auto layout import', () => {
     }
   });
 });
+
+it('an error from Figma during auto layout does not end the import', async () => {
+  const { page, result } = await captureFixture(browser, 'autolayout');
+  await page.close();
+  const fonts = new Map(fontReport(result, MAC_FONTS).map((e) => [e.key, e.font]));
+  const build = async (autoLayout: boolean, breaks: boolean) => {
+    const figma = new MockFigma(MAC_FONTS) as any;
+    const createFrame = figma.createFrame.bind(figma);
+    figma.createFrame = () => {
+      if (breaks && /applyFlow/.test(new Error().stack!)) throw new Error('broken');
+      return createFrame();
+    };
+    return buildCapture(figma, result, { fonts, autoLayout });
+  };
+  const res = await build(true, true);
+  const plain = await build(false, false);
+  expect(res.failed).toBe(0);
+  expect(res.created).toBe(result.stats.nodes);
+  expect(res.warnings.some((w) => w.code === 'layout-failed')).toBe(true);
+  // Text may wrap to its box with auto layout on, so compare the frames.
+  const places = (n: any): unknown => [n.x, n.y, n.width, n.height, n.children.filter((k: any) => k.type === 'FRAME').map(places)];
+  expect(places(res.root)).toEqual(places(plain.root));
+}, 60_000);

@@ -40,7 +40,9 @@ Figma has no official way to publish from outside its desktop app. Unofficial to
 
 To publish an update:
 
-1. Run `npm run build`.
-2. In Figma desktop, open **Plugins → Manage plugins**, then choose **Publish new version** for Iris.
+1. Push to `main` and wait for the release.
+2. Run `git pull --tags`, then `npm run build`. The last line shows the version. If it ends in `-dev`, this is not an unchanged release: do not publish it.
+3. In Figma desktop, open **Plugins → Manage plugins**, then choose **Publish new version** for Iris.
+4. Put the version in the release notes. The plugin shows it on its first screen.
 
 Users get the new version automatically.

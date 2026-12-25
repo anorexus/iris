@@ -1,16 +1,15 @@
 // Pack the built extension and plugin into release/iris-alpha.zip, and the extension alone, with its manifest
 // at the top level, into release/iris-chrome-store.zip for the Chrome Web Store. Usage: npm run pack (builds first)
-// IRIS_VERSION overrides the manifest version (set by the release workflow).
+// The version comes from the build (scripts/version.mjs).
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { crc32, deflateRawSync } from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const manifestPath = path.join(root, 'packages/extension/dist/manifest.json');
-const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-const version = process.env.IRIS_VERSION || manifest.version;
-await writeFile(manifestPath, JSON.stringify({ ...manifest, version }, null, 2) + '\n');
+const manifest = JSON.parse(await readFile(path.join(root, 'packages/extension/dist/manifest.json'), 'utf8'));
+const version = manifest.version_name ?? manifest.version;
+if (!(await readFile(path.join(root, 'packages/plugin/dist/ui.html'), 'utf8')).includes(`Version ${version}<`)) throw new Error(`The plugin was not built as ${version}. Run npm run build.`);
 const files = [];
 const store = [];
 async function add(from, to, list = files) {

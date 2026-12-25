@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 const API = 'https://chromewebstore.googleapis.com';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 /** Everything that ends up in the store zip. */
-export const PACKAGED = ['packages/extension', 'packages/ir', 'assets', 'package-lock.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'scripts/pack-alpha.mjs'];
+export const PACKAGED = ['packages/extension', 'packages/ir', 'assets', 'package-lock.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', 'scripts/pack-alpha.mjs', 'scripts/version.mjs'];
 
 const realGit = {
   /** True when a packaged file differs between the tag and the checkout. Throws if the tag does not exist. */

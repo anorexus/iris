@@ -1,6 +1,6 @@
 /** Plugin UI (iframe): file input, validation, font report, progress, result. */
 import sample from './sample.json';
-import type { Capture, IRNode, Warning } from '@iris/ir/types';
+import { IR_VERSION, type Capture, type IRNode, type Warning } from '@iris/ir/types';
 import validate from '@iris/ir/standalone';
 import { diffPixels, type Rect } from './diff';
 import { fontLink, type FontEntry } from './fonts';
@@ -64,7 +64,9 @@ async function load(file: File) {
 function open(data: unknown) {
   $('pickError').hidden = true;
   const version = (data as { version?: unknown })?.version;
-  if (version !== 1) return pickError(`Unsupported capture version: ${String(version)}. This plugin reads version 1.`);
+  if (typeof version !== 'number') return pickError('This is not an Iris capture.');
+  if (version > IR_VERSION) return pickError('This capture was made by a newer Iris extension. Update the Iris plugin, then try again.');
+  if (version < IR_VERSION) return pickError('This capture was made by an older Iris extension. Update the extension, then capture the page again.');
   if (!validate(data)) {
     const errs = (validate.errors || []).slice(0, 5).map((e) => `${e.instancePath || '/'} ${e.message}`).join('; ');
     return pickError(`This is not a valid Iris capture: ${errs}`);

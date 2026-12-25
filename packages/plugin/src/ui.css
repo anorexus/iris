@@ -31,6 +31,7 @@ h2,.status,.subtitle{font-size:var(--type-title-m-size);line-height:var(--type-t
 .start>div{display:flex;justify-content:center;gap:8px}
 #sample{padding:4px 16px}
 .start a{text-decoration:none}
+.version{color:var(--typography-tertiary);font-size:var(--type-caption-l-size);line-height:var(--type-caption-l-line)}
 .error{color:var(--typography-negative);overflow-wrap:anywhere}
 hr{width:100%;height:1px;margin:0;border:0;background:var(--background-secondary);box-shadow:0 1px 1px rgba(255,255,255,.08)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:12px;margin-top:-4px}

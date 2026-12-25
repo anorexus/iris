@@ -142,3 +142,9 @@ Same method (rebuilt in Chrome, not real Figma), 12 sites: all valid, no layer f
 - **Repeated SVG file backgrounds** are imported; they were placeholders.
 
 Known limits: a playing video can show a different frame in its still than in the screenshot, which lowers the score (Shopify's hero).
+
+## Closed content and the scrollbar (2026-12-25)
+
+Found in a real Figma import of a Shopify page. 12 live sites again, now with a visible scrollbar: no score drops by more than 0.3.
+- **Closed `<details>`** and `content-visibility: hidden` content is left out. It was imported on top of the page. MDN: 5721 to 983 layers, same score.
+- **The scrollbar is hidden during capture.** The screenshot never has one, so pages in a normal Chrome window were compared 15px too narrow.

@@ -25,6 +25,9 @@ export type TextBox = { start: number; length: number; x: number; y: number; wid
 /** Set on rotated elements while the snapshot is taken: "a,b,c,d". */
 export const ROTATION_ATTR = 'data-iris-rotation';
 
+/** Set, while the snapshot is taken, on elements whose content Chrome does not draw. */
+export const UNDRAWN_ATTR = 'data-iris-undrawn';
+
 /** Other extensions' iframes are navigated here for the capture; they are not part of the page. */
 export const BLANKED_URL = 'about:blank#iris';
 
@@ -79,6 +82,18 @@ export class Snap {
     n.contentDocumentIndex?.index.forEach((ni: number, k: number) => {
       if (this.str(result.documents[n.contentDocumentIndex.value[k]]?.documentURL) === BLANKED_URL) this.blanked.add(ni);
     });
+    // Content that is not drawn has a layout when the page has measured it.
+    const drop = (ni: number) => {
+      this.layoutsOf.delete(ni);
+      this.children[ni].forEach(drop);
+    };
+    for (let i = 0; i < this.count; i++) {
+      if (!(UNDRAWN_ATTR in this.attrs(i))) continue;
+      const summary = this.tag(i) === 'details' ? this.children[i].find((c) => this.tag(c) === 'summary') : undefined;
+      const drawn = (c: number) => c === summary || (this.tag(i) === 'details' && !!this.pseudo(c));
+      this.children[i].filter((c) => !drawn(c)).forEach(drop);
+      this.children[i] = this.children[i].filter(drawn);
+    }
     this.contentWidth = this.doc.contentWidth ?? 0;
     this.contentHeight = this.doc.contentHeight ?? 0;
   }

@@ -23,7 +23,13 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
   w.__irisScroll = [window.scrollX, window.scrollY];
   const running = (): any[] => ((document as any).getAnimations?.() ?? []).filter((a: any) => a.playState === 'running');
   const before = new Set(running());
-  let scrolled = scrollToTop && (window.scrollX !== 0 || window.scrollY !== 0);
+  // A full-page screenshot has no scrollbar, so the page is measured without one too.
+  const width = document.documentElement.clientWidth;
+  const style = document.createElement('style');
+  style.id = '__iris_capture_style';
+  style.textContent = 'html{scrollbar-width:none!important}';
+  document.documentElement.appendChild(style);
+  let moved = document.documentElement.clientWidth !== width || (scrollToTop && (window.scrollX !== 0 || window.scrollY !== 0));
   // A video that has no frame yet would be photographed as nothing.
   const videoScope = scrollToTop ? document : document.querySelector(`[${rootAttr}]`);
   const videos = Array.from(videoScope?.querySelectorAll('video') ?? []);
@@ -38,7 +44,7 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
       // Many pages set the source only once the video is scrolled to.
       if (!hasSource(v)) {
         const r = v.getBoundingClientRect();
-        scrolled = true;
+        moved = true;
         window.scrollTo({ left: window.scrollX, top: r.top + window.scrollY - (window.innerHeight - r.height) / 2, behavior: 'instant' });
         for (const stop = Math.min(until, Date.now() + 500); !hasSource(v) && Date.now() < stop; ) await pause();
       }
@@ -54,8 +60,8 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
     v.currentTime = v.currentTime;
   })));
   if (scrollToTop) window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
-  if (scrolled) {
-    // Let the page react to being back (a header that fades, for example), or it is caught halfway.
+  if (moved) {
+    // Let the page react to its new width or to being back (a header that fades, for example), or it is caught halfway.
     const start = Date.now();
     const fading = () => running().some((a) => !before.has(a) && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity);
     do await new Promise((r) => setTimeout(r, 50));
@@ -63,12 +69,9 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
   }
   w.__irisPaused = running();
   w.__irisPaused.forEach((a: any) => a.pause());
-  const style = document.createElement('style');
-  style.id = '__iris_capture_style';
   // No transitions: Chrome starts some only when the screenshot brings their section into view.
   // <noscript> shows once page scripts are paused.
-  style.textContent = '*,*::before,*::after{caret-color:transparent!important;transition:none!important}noscript{display:none!important}';
-  document.documentElement.appendChild(style);
+  style.textContent += '*,*::before,*::after{caret-color:transparent!important;transition:none!important}noscript{display:none!important}';
   // Images still waiting to be scrolled to would be missing from the screenshot, and can move the layout.
   const scope = scrollToTop ? document : document.querySelector(`[${rootAttr}]`);
   const lazy = Array.from(scope?.querySelectorAll<HTMLImageElement>('img[loading=lazy]') ?? []);
@@ -107,16 +110,23 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
 
 /**
  * Turn off pure rotations (keeping translation) so the snapshot measures everything inside them
- * upright. The rotation is recorded in an attribute for the builder. Undone by rerotate.
+ * upright. The rotation is recorded in an attribute for the builder. Also marks elements whose content
+ * Chrome does not draw (closed <details>, content-visibility: hidden). Undone by rerotate.
  */
-export function unrotate(attr: string): number {
+export function unrotate(attr: string, undrawnAttr: string): number {
   const w = window as any;
   const found: [HTMLElement, string, number[]][] = [];
+  const undrawn: HTMLElement[] = [];
   const visit = (root: Document | ShadowRoot) => {
     root.querySelectorAll('*').forEach((el: any) => {
       if (el.shadowRoot) visit(el.shadowRoot);
-      if (!el.style) return;
+      // Reading the transform of content that is not drawn would make Chrome lay it out.
+      if (!el.style || !el.checkVisibility()) return;
       const cs = getComputedStyle(el);
+      if (cs.contentVisibility === 'hidden' || (el.localName === 'details' && !el.open && getComputedStyle(el, '::details-content').contentVisibility !== 'visible')) {
+        el.setAttribute(undrawnAttr, '');
+        undrawn.push(el);
+      }
       const m = /^matrix\((.*)\)$/.exec(cs.transform);
       // Transforms do nothing on non-replaced inline boxes.
       if (!m || (cs.display === 'inline' && !/^(img|svg|video|canvas|input|textarea|select|button|iframe)$/i.test(el.tagName))) return;
@@ -128,6 +138,7 @@ export function unrotate(attr: string): number {
   };
   visit(document);
   w.__irisRotated = found;
+  w.__irisUndrawn = undrawn;
   for (const [el, , v] of found) {
     el.setAttribute(attr, v.slice(0, 4).join(','));
     el.style.setProperty('transition', 'none', 'important');
@@ -136,7 +147,7 @@ export function unrotate(attr: string): number {
   return found.length;
 }
 
-export function rerotate(attr: string): boolean {
+export function rerotate(attr: string, undrawnAttr: string): boolean {
   const w = window as any;
   for (const [el, style] of w.__irisRotated || []) {
     if (el.getAttribute('style') !== null && style === null) el.removeAttribute('style'); // reading it first makes Chrome drop it fully
@@ -144,6 +155,8 @@ export function rerotate(attr: string): boolean {
     el.removeAttribute(attr);
   }
   w.__irisRotated = null;
+  for (const el of w.__irisUndrawn || []) el.removeAttribute(undrawnAttr);
+  w.__irisUndrawn = null;
   return true;
 }
 

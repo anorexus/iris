@@ -7,7 +7,7 @@ import { backgroundUrls, buildTree, fontSpecOf, maskUrls } from './build';
 import { firstFamily, lengthPct, plainColors, splitTop } from './css';
 import { splitFilteredSrc } from './filters';
 import { controlText, showAll, showAlone, type ControlText, fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSize, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult, videoIsBlank } from './page-fns';
-import { ROTATION_ATTR, Snap, STYLE_PROPS, type Style } from './snapshot';
+import { ROTATION_ATTR, Snap, STYLE_PROPS, UNDRAWN_ATTR, type Style } from './snapshot';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type Send = (method: string, params?: Record<string, unknown>) => Promise<any>;
@@ -143,7 +143,7 @@ async function takeStills(send: Send, stills: Map<IRImage, number>, page: Box, a
   }
   try {
     // The snapshot measured rotated elements upright.
-    await evalPage(send, unrotate, ROTATION_ATTR);
+    await evalPage(send, unrotate, ROTATION_ATTR, UNDRAWN_ATTR);
     await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     for (const [i, [node, backendId]] of visible.entries()) {
       const { x, y, width, height } = node.box;
@@ -169,7 +169,7 @@ async function takeStills(send: Send, stills: Map<IRImage, number>, page: Box, a
   } finally {
     await evalPage(send, showAll, true).catch(() => undefined);
     await send('Emulation.setDefaultBackgroundColorOverride', {}).catch(() => undefined);
-    await evalPage(send, rerotate, ROTATION_ATTR).catch(() => undefined);
+    await evalPage(send, rerotate, ROTATION_ATTR, UNDRAWN_ATTR).catch(() => undefined);
   }
 }
 
@@ -199,14 +199,14 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     }
 
     progress('Reading layout');
-    await evalPage(send, unrotate, ROTATION_ATTR);
+    await evalPage(send, unrotate, ROTATION_ATTR, UNDRAWN_ATTR);
     const raw = await send('DOMSnapshot.captureSnapshot', {
       computedStyles: [...STYLE_PROPS],
       includePaintOrder: true,
       includeDOMRects: true,
       includeBlendedBackgroundColors: true,
     });
-    await evalPage(send, rerotate, ROTATION_ATTR);
+    await evalPage(send, rerotate, ROTATION_ATTR, UNDRAWN_ATTR);
     const snap = new Snap(raw);
     const iframes = raw.documents.length - 1 - snap.blanked.size;
     if (iframes > 0) {
@@ -450,7 +450,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
       stats,
     };
   } finally {
-    await evalPage(send, rerotate, ROTATION_ATTR).catch(() => undefined);
+    await evalPage(send, rerotate, ROTATION_ATTR, UNDRAWN_ATTR).catch(() => undefined);
     await send('Emulation.setScriptExecutionDisabled', { value: false }).catch(() => undefined);
     await evalPage(send, restorePage, ROOT_ATTR).catch(() => undefined);
   }

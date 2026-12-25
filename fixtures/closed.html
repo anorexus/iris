@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>Content that is not drawn</title>
+<style>body{margin:0;font:16px Arial}#preview::details-content{content-visibility:visible}</style>
+<details><summary>question 1</summary><p>closed</p></details>
+<details id="measured"><summary>question 2</summary><p>closed, measured</p>closed text</details>
+<details id="closed" open><summary>question 3</summary><p>closed after being open</p></details>
+<details open><summary>question 4</summary><p>open answer</p></details>
+<details id="preview"><summary>question 5</summary><p>preview</p></details>
+<div id="hidden" style="content-visibility:hidden">hidden text<p>hidden, measured</p></div>
+<div id="found" hidden="until-found"><p>until found, measured</p></div>
+<div style="margin-top:3000px;content-visibility:auto"><p>auto</p></div>
+<script>
+const $ = (s) => document.querySelector(s);
+$('#closed').getBoundingClientRect();
+$('#closed').open = false;
+for (const s of ['#measured p', '#hidden p', '#found p']) $(s).getBoundingClientRect();
+</script>

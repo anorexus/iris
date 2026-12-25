@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Page that reacts to scrolling and resizing</title>
+<style>
+body{margin:0}
+#bar{position:fixed;top:0;left:0;width:100%;height:60px;background:#111;opacity:0;transition:opacity .4s}
+#bar.on{opacity:1}
+#fade{height:200px;background:#fff}
+#ad{height:160px;background:#ccc}
+#after{height:200px;background:#00f}
+video{display:block;width:160px;height:120px}
+</style>
+<div id="bar"></div>
+<div style="height:1500px"></div>
+<div id="fade"></div>
+<div id="ad"></div>
+<div id="after"></div>
+<div style="height:1500px"></div>
+<div id="tiles" style="width:300px;height:100px;background:url(assets/tile.svg)"></div>
+<video id="lazy" muted></video>
+<script>
+const $ = (id) => document.getElementById(id);
+addEventListener('scroll', () => $('bar').classList.toggle('on', scrollY > 50));
+new IntersectionObserver(([e]) => { if (e.isIntersecting && !$('lazy').src) $('lazy').src = 'assets/red.webm'; }).observe($('lazy'));
+// The screenshot of a whole page enlarges the viewport: it must not turn the section red or close the slot.
+addEventListener('resize', () => { $('fade').style.background = 'red'; $('ad').style.height = 0; });
+new IntersectionObserver(([e]) => { if (e.isIntersecting) { $('fade').style.background = 'red'; $('ad').style.height = 0; } }).observe($('fade'));
+</script>

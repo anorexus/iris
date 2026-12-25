@@ -21,6 +21,9 @@ export type PageInfo = {
 export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<PageInfo> {
   const w = window as any;
   w.__irisScroll = [window.scrollX, window.scrollY];
+  const running = (): any[] => ((document as any).getAnimations?.() ?? []).filter((a: any) => a.playState === 'running');
+  const before = new Set(running());
+  let scrolled = scrollToTop && (window.scrollX !== 0 || window.scrollY !== 0);
   // A video that has no frame yet would be photographed as nothing.
   const videoScope = scrollToTop ? document : document.querySelector(`[${rootAttr}]`);
   const videos = Array.from(videoScope?.querySelectorAll('video') ?? []);
@@ -35,6 +38,7 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
       // Many pages set the source only once the video is scrolled to.
       if (!hasSource(v)) {
         const r = v.getBoundingClientRect();
+        scrolled = true;
         window.scrollTo({ left: window.scrollX, top: r.top + window.scrollY - (window.innerHeight - r.height) / 2, behavior: 'instant' });
         for (const stop = Math.min(until, Date.now() + 500); !hasSource(v) && Date.now() < stop; ) await pause();
       }
@@ -49,14 +53,22 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
     setTimeout(r, 1000);
     v.currentTime = v.currentTime;
   })));
-  const anims = (document as any).getAnimations ? (document as any).getAnimations() : [];
-  w.__irisPaused = anims.filter((a: any) => a.playState === 'running');
+  if (scrollToTop) window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  if (scrolled) {
+    // Let the page react to being back (a header that fades, for example), or it is caught halfway.
+    const start = Date.now();
+    const fading = () => running().some((a) => !before.has(a) && a.timeline === document.timeline && a.effect?.getComputedTiming().endTime !== Infinity);
+    do await new Promise((r) => setTimeout(r, 50));
+    while (Date.now() - start < 200 || (fading() && Date.now() - start < 1500));
+  }
+  w.__irisPaused = running();
   w.__irisPaused.forEach((a: any) => a.pause());
   const style = document.createElement('style');
   style.id = '__iris_capture_style';
-  style.textContent = '*,*::before,*::after{caret-color:transparent!important}';
+  // No transitions: Chrome starts some only when the screenshot brings their section into view.
+  // <noscript> shows once page scripts are paused.
+  style.textContent = '*,*::before,*::after{caret-color:transparent!important;transition:none!important}noscript{display:none!important}';
   document.documentElement.appendChild(style);
-  if (scrollToTop) window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
   // Images still waiting to be scrolled to would be missing from the screenshot, and can move the layout.
   const scope = scrollToTop ? document : document.querySelector(`[${rootAttr}]`);
   const lazy = Array.from(scope?.querySelectorAll<HTMLImageElement>('img[loading=lazy]') ?? []);
@@ -135,18 +147,16 @@ export function rerotate(attr: string): boolean {
   return true;
 }
 
-/** Fetch an image as a data URL (same-origin or CORS-enabled only). */
+/** Fetch an image as a data URL (same-origin or CORS-enabled only). Page scripts are paused here, so no event handlers. */
 export async function fetchDataUrlInPage(url: string): Promise<string | null> {
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
     if (!r.ok) return null;
     const blob = await r.blob();
-    return await new Promise((resolve) => {
-      const f = new FileReader();
-      f.onload = () => resolve(f.result as string);
-      f.onerror = () => resolve(null);
-      f.readAsDataURL(blob);
-    });
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return `data:${blob.type || 'application/octet-stream'};base64,${btoa(bin)}`;
   } catch {
     return null;
   }
@@ -175,15 +185,16 @@ export async function toFigmaImage(dataUrl: string, filter = ''): Promise<{ data
   }
 }
 
-/** Natural size of each image; null when it does not load. */
-export function imageSizes(urls: string[]): Promise<([number, number] | null)[]> {
-  return Promise.all(urls.map((url) => new Promise<[number, number] | null>((resolve) => {
+/** Natural size of an image; null when it does not load. */
+export async function imageSize(url: string): Promise<[number, number] | null> {
+  try {
     const img = new Image();
-    img.onload = () => resolve([img.naturalWidth, img.naturalHeight]);
-    img.onerror = () => resolve(null);
-    setTimeout(() => resolve(null), 5000);
     img.src = url;
-  })));
+    await img.decode();
+    return [img.naturalWidth, img.naturalHeight];
+  } catch {
+    return null;
+  }
 }
 
 /** Page rectangles of an inline element (`this`), one per line. */
@@ -309,9 +320,9 @@ export function showAlone(this: HTMLElement): boolean {
   return true;
 }
 
-/** True for a video with no frame or poster to show. */
+/** True for a video that should show but has no frame or poster. */
 export function videoIsBlank(this: HTMLElement): boolean {
-  return this instanceof HTMLVideoElement && this.readyState < 2 && !this.poster;
+  return this instanceof HTMLVideoElement && this.readyState < 2 && !this.poster && this.checkVisibility({ opacityProperty: true, visibilityProperty: true });
 }
 
 /** Undo showAlone; `done` also brings the rest of the page back. */

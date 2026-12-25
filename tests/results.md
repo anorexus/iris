@@ -131,3 +131,14 @@ Pages change between runs, so part of a difference can come from the page itself
 Known limits: other masks (gradients, PNG), `drop-shadow()`, `clip-path` polygons, `repeating-*` gradients, the arrow of native menus. Images are stored as PNG when the page uses WebP or AVIF, so files can be large (NASA about 97 MB). Captures use a new optional field (`blur`), which an older plugin rejects.
 
 Visual check in Figma: pending, manual. Use `fixtures/media.html`.
+
+## Live sites: captured at rest (2026-12-25)
+
+Same method (rebuilt in Chrome, not real Figma), 12 sites: all valid, no layer fails to build. Stripe 92.1 to 98.6, CNN 61.6 to 96.4 before and 96.1 to 98.1 after, Asana 97.9 to 99.4; the others within 1 point.
+- **Page scripts are paused** from the layout snapshot to the last picture. A full-page screenshot enlarges the viewport, which pages took for scrolling: ad slots closed and sections animated between the snapshot and the screenshot.
+- **Transitions are off** during capture, and `<noscript>` stays hidden.
+- **After scrolling to load videos** the page gets time to settle back at the top, so a header is not caught in its scrolled state.
+- **`video-blank`** is no longer reported for invisible videos.
+- **Repeated SVG file backgrounds** are imported; they were placeholders.
+
+Known limits: a playing video can show a different frame in its still than in the screenshot, which lowers the score (Shopify's hero).

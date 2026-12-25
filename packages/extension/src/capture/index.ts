@@ -6,7 +6,7 @@ import { IR_VERSION, type Capture, type FontUse, type Box, type ImageAsset, type
 import { backgroundUrls, buildTree, fontSpecOf, maskUrls } from './build';
 import { firstFamily, lengthPct, plainColors, splitTop } from './css';
 import { splitFilteredSrc } from './filters';
-import { controlText, showAll, showAlone, type ControlText, fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSizes, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult, videoIsBlank } from './page-fns';
+import { controlText, showAll, showAlone, type ControlText, fetchDataUrlInPage, toFigmaImage, fetchTextInPage, fontFaceSources, fontMetrics, imageSize, lineRects, prepPage, rerotate, restorePage, serializeSvg, unrotate, type FontFaceSrc, type PageInfo, type SvgResult, videoIsBlank } from './page-fns';
 import { ROTATION_ATTR, Snap, STYLE_PROPS, type Style } from './snapshot';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -99,7 +99,7 @@ async function collectImages(send: Send, loadedResource: Loaded, root: IRNode, s
     let url: string | null = src.startsWith('data:') ? src : null;
     if (!url) {
       const r = await loadedResource(src);
-      if (r?.base64Encoded) url = `data:${MIME.find(([re]) => re.test(r.content))?.[1] ?? 'application/octet-stream'};base64,${r.content}`;
+      if (r?.base64Encoded) url = `data:${MIME.find(([re]) => re.test(r.content))?.[1] ?? (isSvgUrl(src) ? 'image/svg+xml' : 'application/octet-stream')};base64,${r.content}`;
     }
     url ??= (opts.fetchImage ? await opts.fetchImage(src).catch(() => null) : null) ?? (await evalPage<string | null>(send, fetchDataUrlInPage, src).catch(() => null));
     return url ? evalPage<ImageAsset | null>(send, toFigmaImage, url, filter).catch(() => null) : null;
@@ -135,15 +135,18 @@ async function takeStills(send: Send, stills: Map<IRImage, number>, page: Box, a
   const until = Date.now() + STILLS_MS;
   const missed = (n: IRImage) => warnings.push({ code: 'still-failed', message: `<${n.source.tag}> could not be photographed; it imports as a placeholder`, selector: n.source.selector, severity: 'warning' });
   if (!visible.length) return;
+  // Asked before showAlone changes what is visible.
+  for (const [node, backendId] of visible) {
+    if (node.source.tag === 'video' && (await callOn<boolean>(send, backendId, videoIsBlank))) {
+      warnings.push({ code: 'video-blank', message: 'The video had not loaded, so its picture is empty. Play it, then capture again', selector: node.source.selector, severity: 'warning' });
+    }
+  }
   try {
     // The snapshot measured rotated elements upright.
     await evalPage(send, unrotate, ROTATION_ATTR);
     await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     for (const [i, [node, backendId]] of visible.entries()) {
       const { x, y, width, height } = node.box;
-      if (node.source.tag === 'video' && (await callOn<boolean>(send, backendId, videoIsBlank))) {
-        warnings.push({ code: 'video-blank', message: 'The video had not loaded, so its picture is empty. Play it, then capture again', selector: node.source.selector, severity: 'warning' });
-      }
       if (i >= MAX_STILLS || Date.now() > until || !(await callOn<boolean>(send, backendId, showAlone))) {
         missed(node);
         continue;
@@ -188,6 +191,9 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
   progress('Preparing page');
   const info = await evalPage<PageInfo>(send, prepPage, opts.mode === 'full', ROOT_ATTR);
   try {
+    // The page must not change between the snapshot and the pictures. A full-page screenshot enlarges the
+    // viewport, which pages take for scrolling. Evaluated code still runs, but timers and event handlers do not.
+    await send('Emulation.setScriptExecutionDisabled', { value: true });
     if (Math.abs(info.visualScale - 1) > 1e-6) {
       warnings.push({ code: 'pinch-zoom', message: `Pinch zoom is ${info.visualScale}; capture may be offset`, selector: 'html', severity: 'warning' });
     }
@@ -319,7 +325,10 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     (await pool(svgUrls, svgText)).forEach((text, i) => markup.set(svgUrls[i], text));
     const svgImages = new Map([...svgSources].map(([id, src]) => [id, markup.get(src) ?? null]));
     const backgroundList = [...backgrounds];
-    const sizes = await evalPage<([number, number] | null)[]>(send, imageSizes, backgroundList);
+    const sizes = await pool(backgroundList, (src) => Promise.race([
+      evalPage<[number, number] | null>(send, imageSize, src).catch(() => null),
+      new Promise<null>((r) => setTimeout(() => r(null), 5000)),
+    ]));
     const images = new Map(backgroundList.map((src, i) => [src, { size: sizes[i], svg: markup.get(src) ?? null }]));
     for (const src of masks) if (!images.has(src)) images.set(src, { size: null, svg: markup.get(src) ?? null });
 
@@ -442,6 +451,7 @@ export async function capture(send: Send, opts: CaptureOptions): Promise<Capture
     };
   } finally {
     await evalPage(send, rerotate, ROTATION_ATTR).catch(() => undefined);
+    await send('Emulation.setScriptExecutionDisabled', { value: false }).catch(() => undefined);
     await evalPage(send, restorePage, ROOT_ATTR).catch(() => undefined);
   }
 }

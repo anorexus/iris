@@ -6,6 +6,7 @@
 <div style="height:2000px"></div>
 <video id="lazy" muted></video>
 <video id="empty"></video>
+<div style="opacity:0"><video id="hidden"></video></div>
 <script>
 const lazy = document.getElementById('lazy');
 new IntersectionObserver(([e]) => { if (e.isIntersecting && !lazy.src) lazy.src = 'assets/red.webm'; }).observe(lazy);

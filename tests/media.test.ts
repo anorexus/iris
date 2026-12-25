@@ -137,4 +137,23 @@ describe('videos', () => {
     expect(await p.evaluate(() => [window.scrollY, ...['none', 'metadata', 'lazy'].map((id) => document.getElementById(id)!.getAttribute('preload'))])).toEqual([100, 'none', 'metadata', null]);
     await p.close();
   }, 30_000);
+
+  it('a page that reacts to scrolling and to a larger viewport is captured at rest', async () => {
+    const p = await browser.newPage({ viewport: { width: 800, height: 600 } });
+    await p.goto(new URL('../fixtures/reacts.html', import.meta.url).href);
+    const cdp = await p.context().newCDPSession(p);
+    const r = await capture((m, a) => cdp.send(m as never, a as never), { mode: 'full' });
+    const find = (id: string) => all(r.root).find((x) => x.source.id === id)!;
+    expect(find('bar').opacity).toBe(0);
+    const shot = { ...r, assets: { shot: { data: r.screenshot!.pngBase64, width: 0, height: 0 } } };
+    const at = (id: string) => pixel('shot', 0.5, (find(id).box.y + 20) / r.root.box.height, shot);
+    expect(await at('fade')).toEqual([255, 255, 255, 255]);
+    expect(await at('after')).toEqual([0, 0, 255, 255]);
+    // A repeated SVG file is imported as a picture.
+    expect(r.warnings.filter((w) => w.code === 'image-unavailable')).toEqual([]);
+    expect(Object.keys(r.assets!).some((src) => src.endsWith('tile.svg'))).toBe(true);
+    // Page scripts run again afterwards.
+    expect(await p.evaluate(() => new Promise((done) => { setTimeout(() => done('ran'), 10); }))).toBe('ran');
+    await p.close();
+  }, 30_000);
 });

@@ -5,6 +5,7 @@
  */
 import html from '../static/popup.html';
 import css from '../static/popup.css';
+import confirmCss from '../static/confirm.css';
 import logomark from '../../../assets/logomark-small.svg';
 import full from '../../../assets/full.svg';
 import selection from '../../../assets/selection.svg';
@@ -40,6 +41,7 @@ import { sizeControls } from './size';
     <style>
       *{box-sizing:border-box;margin:0}
       ${css.replaceAll('Manrope', "'Iris Manrope'")}
+      ${confirmCss}
       :focus-visible{outline:2px solid rgb(255 255 255 / 48%);outline-offset:1px}
       .window{max-height:calc(100vh - 16px);overflow:auto;scrollbar-width:none;border-radius:12px;outline:0;box-shadow:0 0 0 1px rgb(255 255 255 / 8%),0 6px 24px rgb(0 0 0 / 30%)}
       #version{right:auto;left:12px}

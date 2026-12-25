@@ -35,7 +35,13 @@ export function sizeControls(root: ShadowRoot | Document, viewport: () => number
   const more = root.querySelector('.more') as HTMLButtonElement;
   menu.innerHTML = PRESETS.map(([name, x, y]) => `<button data-size="${x},${y}">${name}<span>${x} × ${y}</span></button>`).join('');
   const confirm = root.querySelector('.confirm') as HTMLElement;
-  confirm.innerHTML = '<strong>Open in a small window?</strong><p></p><div><button class="cancel">Cancel</button><button class="go">Continue</button></div>';
+  confirm.innerHTML = `
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+      <div><h2 id="confirm-title">Open in a small window?</h2><p id="confirm-text"></p></div>
+      <div class="actions"><button class="cancel">Cancel</button><button class="go">Continue</button></div>
+    </div>`;
+  const dialog = confirm.querySelector('.dialog') as HTMLElement;
+  const no = confirm.querySelector('.cancel') as HTMLButtonElement;
   const go = confirm.querySelector('.go') as HTMLButtonElement;
   let asked = [0, 0];
   let cancelled = false;
@@ -43,7 +49,8 @@ export function sizeControls(root: ShadowRoot | Document, viewport: () => number
   async function request(width: number, height: number, confirmed = false) {
     if (!(await resize(width, height, confirmed))) return;
     asked = [width, height];
-    confirm.querySelector('p')!.textContent = `Chrome windows with tabs cannot be ${width}px wide. Iris will move this page to a small window without tabs. Choose a larger size to move it back.`;
+    confirm.querySelector('p')!.textContent = `Chrome windows cannot be narrower than 500px. To make this page ${width}px wide, Iris will move it to a smaller window without tabs. Choose a larger size to move it back.`;
+    confirm.parentElement!.scrollTop = 0; // the menu scrolls in a short window
     confirm.hidden = false;
     go.focus({ preventScroll: true });
   }
@@ -107,7 +114,7 @@ export function sizeControls(root: ShadowRoot | Document, viewport: () => number
   root.addEventListener('pointerdown', (e) => {
     const path = e.composedPath();
     if (!path.includes(menu) && !path.includes(more)) toggleMenu(false);
-    if (!path.includes(confirm) && !confirm.hidden) dismiss();
+    if (!path.includes(dialog) && !confirm.hidden) dismiss();
   });
   more.addEventListener('click', () => toggleMenu(menu.hidden));
   menu.addEventListener('click', (e) => {
@@ -116,7 +123,12 @@ export function sizeControls(root: ShadowRoot | Document, viewport: () => number
     toggleMenu(false);
     void request(size[0], size[1]);
   });
-  confirm.querySelector('.cancel')!.addEventListener('click', dismiss);
+  no.addEventListener('click', dismiss);
+  confirm.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    e.preventDefault(); // stay in the dialog
+    (root.activeElement === go ? no : go).focus();
+  });
   go.addEventListener('click', () => {
     confirm.hidden = true;
     void request(asked[0], asked[1], true);

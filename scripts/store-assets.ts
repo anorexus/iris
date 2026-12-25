@@ -57,9 +57,9 @@ const pages: [name: string, w: number, h: number, html: string, scale?: number][
   ['figma-thumbnail-1920x1080', 1920, 1080, banner(1080, 140, 92, 'plugin', 140, 620, 930)],
   // Figma Community's carousel: 1920x1080, drawn at 1280x720.
   ['figma-1-layers', 1280, 720, wide('Turn any web page into editable layers', 'Text stays text. Vectors stay vectors.', outlined(1040, 500)), 1.5],
-  ['figma-2-plugin', 1280, 720, side('Paste a capture, get layers', 'Iris rebuilds the page in your design file. No capture yet? Try the sample.', 'plugin', 720), 1.5],
+  ['figma-2-plugin', 1280, 720, side('Paste a capture,<br>get layers', 'Iris rebuilds the page in your design file. No capture yet? Try the sample.', 'plugin', 720), 1.5],
   ['figma-3-extension', 1280, 720, side('Capture with the free extension', 'Take the full page or a single element from Chrome. No account needed.', 'popup', 720), 1.5],
-  ['figma-4-picker', 1280, 720, wide('Pick just the part you need', 'Click an element, then click Capture.', plain('picker', 870), 870), 1.5],
+  ['figma-4-picker', 1280, 720, wide('Pick just the part you need', 'Click an element, then click Capture.', plain('picker', 746), 746), 1.5],
 ];
 
 await mkdir(OUT, { recursive: true });

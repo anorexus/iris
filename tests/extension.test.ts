@@ -513,9 +513,17 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     await pill.waitFor({ state: 'attached', timeout: 2000 });
     await page.waitForTimeout(300);
     const wide = (await pill.boundingBox())!;
-    await page.mouse.click(wide.x + wide.width - 56, wide.y + 20);
-    await page.mouse.click(wide.x + wide.width - 40, wide.y - 12 - 16);
+    const ask = async () => {
+      await page.mouse.click(wide.x + wide.width - 56, wide.y + 20);
+      await page.mouse.click(wide.x + wide.width - 40, wide.y - 12 - 16);
+      await page.waitForTimeout(500);
+    };
+    await ask();
+    await page.mouse.click(5, 5); // the overlay says no
+    await page.keyboard.press('Enter');
     await page.waitForTimeout(500);
+    expect(await type()).toBe('normal');
+    await ask();
     if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/pill-confirm.png` });
     expect(await type()).toBe('normal');
     await page.keyboard.press('Enter');

@@ -7,6 +7,7 @@
 import logo from '../../../assets/logomark-round.svg';
 import down from '../../../assets/down.svg';
 import close from '../../../assets/close.svg';
+import confirmCss from '../static/confirm.css';
 import regular from '@fontsource/manrope/files/manrope-latin-400-normal.woff2';
 import medium from '@fontsource/manrope/files/manrope-latin-500-normal.woff2';
 import semibold from '@fontsource/manrope/files/manrope-latin-600-normal.woff2';
@@ -53,18 +54,12 @@ import { sizeControls } from './size';
       .menu span{color:#8c8c8d;font-weight:400}
       .menu button:hover{background:#242426;filter:none}
       .popup .close{display:none}
-      .confirm{position:absolute;right:0;bottom:calc(100% + 8px);display:grid;gap:4px;width:min(320px,calc(100vw - 16px));padding:12px;border-radius:12px;background:#18181a;box-shadow:inset 0 1px 2px rgba(255,255,255,.04);white-space:normal}
-      .confirm[hidden]{display:none}
-      .confirm strong{color:#e8e8e8;font-weight:600}
-      .confirm p{font-size:12px;line-height:16px}
-      .confirm div{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-      .confirm button{width:auto;border-radius:8px;font-weight:500}
-      .confirm .go{background:#e8e8e8;color:#18181a}
+      ${confirmCss}
+      .confirm{position:fixed}
       @media (max-width:420px){.title span{display:none}}
     </style>
     <div class="wrap">
       <div class="menu" id="presets" hidden></div>
-      <div class="confirm" role="alertdialog" aria-label="Open in a small window?" hidden></div>
       <div class="bar" role="group" aria-label="Viewport size">
         <div class="title"><button class="logo" aria-label="Open Iris" title="Open Iris">${logo}</button><span>Viewport size</span></div>
         <div class="size">${field('Width')}${close}${field('Height')}</div>
@@ -73,6 +68,7 @@ import { sizeControls } from './size';
           <button class="close" aria-label="Close" title="Close">${close}</button>
         </div>
       </div>
+      <div class="confirm" hidden></div>
     </div>`;
   const wrap = shadow.querySelector('.wrap') as HTMLElement;
   // Bytes, not a URL, so the page's font-src CSP does not apply.

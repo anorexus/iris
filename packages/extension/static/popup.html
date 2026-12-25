@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="popup.css"><title>Iris</title></head>
+<html lang="en"><head><meta charset="utf-8"><link rel="stylesheet" href="base.css"><link rel="stylesheet" href="popup.css"><link rel="stylesheet" href="confirm.css"><title>Iris</title></head>
 <body>
   <div class="content">
     <main class="card">
@@ -25,7 +25,6 @@
         <label class="field"><input inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Height in pixels"><span>px</span></label>
         <button class="more" aria-label="Preset sizes" title="Preset sizes" aria-expanded="false" aria-controls="presets"><img src="icons/down.svg" width="12" height="12" alt=""></button>
         <div class="menu" id="presets" hidden></div>
-        <div class="confirm" role="alertdialog" aria-label="Open in a small window?" hidden></div>
       </div>
     </section>
   </div>
@@ -33,5 +32,6 @@
     <div class="brand"><img src="icons/logo-mark.svg" width="22" height="12.1" alt="">Iris</div>
     <a href="https://github.com/anorexus" target="_blank" rel="noreferrer">https://github.com/anorexus</a>
   </footer>
+  <div class="confirm" hidden></div>
   <script type="module" src="popup.js"></script>
 </body></html>

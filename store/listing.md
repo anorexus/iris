@@ -71,7 +71,7 @@ Gives Iris access to the current tab only after the user clicks the Iris icon. I
 **scripting**
 
 ```
-Shows the Iris menu in the page when the user clicks the Iris icon, and the element picker when the user chooses Capture selection. In tabs where the user clicked the Iris icon, it also shows a small viewport size control while the window is being resized. The menu has the same control. It also briefly blanks frames that other extensions added to the page, because Chrome does not let the debugger attach while they are open. Iris reloads those frames after the capture where it can.
+Shows the Iris menu in the page when the user clicks the Iris icon, and the element picker when the user chooses Capture selection. In tabs where the user clicked the Iris icon, it also shows a small viewport size control while the window is being resized. The menu has the same control. For phone sizes Iris asks first, then moves the tab to a small window, where the control stays visible because there is no toolbar. It also briefly blanks frames that other extensions added to the page, because Chrome does not let the debugger attach while they are open. Iris reloads those frames after the capture where it can.
 ```
 
 **Remote code:** No. All code is in the package.

@@ -38,10 +38,11 @@ activeTab().then(async (tab) => {
   if (!tabId || restricted(tab.url)) return;
   void send({ type: 'watch-resize', tabId });
   let current = await tabSize(tabId);
-  const size = sizeControls(document, () => [...current], async (width, height) => {
-    await send({ type: 'resize-window', width, height, tabId });
+  const size = sizeControls(document, () => [...current], async (width, height, confirmed) => {
+    const reply = await send({ type: 'resize-window', width, height, tabId, confirmed });
     current = await tabSize(tabId); // the size Chrome really allowed
     size.refresh();
+    return reply.ok && !!reply.confirm;
   });
   size.refresh();
   $('size').hidden = false;

@@ -101,10 +101,11 @@ import { sizeControls } from './size';
     }
   }
 
-  const size = sizeControls(shadow, () => [window.innerWidth, window.innerHeight], async (width, height) => {
-    const msg: Msg = { type: 'resize-window', width, height };
-    await chrome.runtime.sendMessage(msg).catch(() => undefined);
+  const size = sizeControls(shadow, () => [window.innerWidth, window.innerHeight], async (width, height, confirmed) => {
+    const msg: Msg = { type: 'resize-window', width, height, confirmed };
+    const reply: Reply | undefined = await chrome.runtime.sendMessage(msg).catch(() => undefined);
     size.refresh(); // the size Chrome really allowed
+    return !!reply?.ok && !!reply.confirm;
   });
   // The worker cannot measure Iris's own result page.
   $('size').hidden = location.protocol === 'chrome-extension:';

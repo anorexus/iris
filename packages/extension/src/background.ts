@@ -22,9 +22,25 @@ async function settle(send: Send): Promise<void> {
   }
 }
 
+/** Tell the page whether its window has no toolbar. There the pill stays, as the only way to the menu. */
+async function markWindow(tabId: number): Promise<void> {
+  const func = (popup: boolean) => {
+    const w = window as unknown as { __irisPopup?: boolean; __irisPill?: (show: boolean) => void };
+    w.__irisPopup = popup;
+    w.__irisPill?.(true);
+  };
+  try {
+    const { type } = await chrome.windows.get((await chrome.tabs.get(tabId)).windowId);
+    await chrome.scripting.executeScript({ target: { tabId }, func, args: [type === 'popup'] });
+  } catch {
+    // no access to this tab
+  }
+}
+
 /** Show the viewport size pill in this tab when its window is resized. Fails quietly where Iris has no access. */
 async function watchResize(tabId: number): Promise<void> {
   if (busy.has(tabId)) return;
+  await markWindow(tabId);
   await chrome.scripting.executeScript({ target: { tabId }, files: ['resizer.js'] }).catch(() => undefined);
 }
 
@@ -68,6 +84,11 @@ async function fitWindowType(tabId: number, width: number): Promise<void> {
     } else await chrome.windows.create({ tabId });
   } else return;
   await new Promise((r) => setTimeout(r, 250));
+}
+
+async function needsSmallWindow(tab: chrome.tabs.Tab, width: number): Promise<boolean> {
+  const [win, zoom] = await Promise.all([chrome.windows.get(tab.windowId), chrome.tabs.getZoom(tab.id!)]);
+  return win.type === 'normal' && width * zoom < MIN_TABBED;
 }
 
 let resizeRun = 0;
@@ -225,6 +246,7 @@ chrome.runtime.onMessage.addListener((msg: Msg, sender, sendResponse: (r: Reply)
         sendResponse({ ok: true });
       } else if (msg.type === 'resize-window') {
         const tab = msg.tabId !== undefined ? await chrome.tabs.get(msg.tabId) : sender.tab;
+        if (tab && !msg.confirmed && (await needsSmallWindow(tab, msg.width))) return sendResponse({ ok: true, confirm: true });
         if (tab) await (resizing = resizeWindow(tab, msg.width, msg.height));
         sendResponse({ ok: true });
       } else sendResponse({ ok: true });
@@ -234,6 +256,8 @@ chrome.runtime.onMessage.addListener((msg: Msg, sender, sendResponse: (r: Reply)
   })();
   return true; // async response
 });
+
+chrome.tabs.onAttached.addListener((tabId) => void markWindow(tabId));
 
 // Keep the pill after a reload. Chrome allows this only in tabs where the user clicked the Iris icon.
 chrome.tabs.onUpdated.addListener((tabId, info) => {

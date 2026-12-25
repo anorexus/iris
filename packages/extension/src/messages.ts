@@ -7,5 +7,6 @@ export type Msg =
   | { type: 'picker-cancelled' }
   | { type: 'open-menu' } // from the pill
   | { type: 'watch-resize'; tabId: number }
-  | { type: 'resize-window'; width: number; height: number; tabId?: number }; // tabId from the popup, which is in no tab
-export type Reply = { ok: true } | { ok: false; error: string };
+  | { type: 'resize-window'; width: number; height: number; tabId?: number; confirmed?: boolean }; // tabId from the popup, which is in no tab
+/** `confirm`: nothing was resized yet, because this size needs a small window. Ask the user, then send it again as confirmed. */
+export type Reply = { ok: true; confirm?: boolean } | { ok: false; error: string };

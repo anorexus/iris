@@ -246,9 +246,20 @@ for (const img of Array.from(document.querySelectorAll<HTMLImageElement>('img[da
 
 const input = $<HTMLInputElement>('file');
 input.onchange = () => input.files?.[0] && load(input.files[0]);
-$('choose').onclick = () => input.click();
 const drop = $('drop');
-drop.onclick = () => drop.focus();
+const choose = () => {
+  // Cleared so that picking the same file again still fires `change`.
+  input.value = '';
+  input.click();
+};
+drop.onclick = choose;
+drop.onkeydown = (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  choose();
+};
+// A click on the card opens the file picker, so pasting must work without one.
+window.focus();
 drop.ondragover = (e) => {
   e.preventDefault();
   drop.classList.add('over');

@@ -89,7 +89,7 @@ try {
   const file = (await dl.path())!;
   const capture = JSON.parse(await readFile(file, 'utf8')) as Capture;
 
-  // The plugin's "Try a sample" button imports this.
+  // The plugin's "Try sample" button imports this.
   await writeFile(path.join(ROOT, 'packages/plugin/src/sample.json'), JSON.stringify(capture));
 
   // Captures and shot() disturb the page's emulated size.

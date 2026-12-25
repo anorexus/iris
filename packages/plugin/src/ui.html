@@ -6,34 +6,30 @@
     <header class="hero">
       <img data-icon="logo" alt="">
       <h1>Iris</h1>
-      <p class="subtitle">HTML import for Figma</p>
+      <p class="subtitle">HTML to Figma</p>
       <p class="blurb">Turn any web page into editable<br>Figma layers.</p>
       <button class="fy-btn small" id="how" aria-expanded="false" aria-controls="howSteps">See how it works <span class="fy-glyph"><img data-icon="arrow" alt=""></span></button>
     </header>
-    <ol id="howSteps" class="card steps" hidden>
-      <li>Capture a page or element with the Iris extension for Chrome.</li>
-      <li>Copy the capture, or save it as a JSON file.</li>
-      <li>Paste or import it here.</li>
-    </ol>
-    <div class="card paste" id="drop" tabindex="0">
-      <img data-icon="clipboard" alt="">
-      <span>Paste clipboard here</span>
-    </div>
-    <p id="pickError" class="error" role="alert" hidden></p>
-    <div class="divider">or import from json</div>
-    <div class="start">
-      <p class="hint">No capture yet? Make one with the Iris extension.</p>
-      <div>
-        <button class="fy-btn small" id="sample">Try a sample</button>
-        <a class="fy-btn small" href="https://anorexus.github.io/iris/#install" target="_blank" rel="noreferrer">Get the extension <span class="fy-glyph"><img data-icon="arrow" alt=""></span></a>
-      </div>
+    <div id="howSteps" class="card steps" hidden>
+      <ol>
+        <li>Capture a page or element with the Iris extension for Chrome.</li>
+        <li>Copy the capture, or save it as a json file.</li>
+        <li>Paste, drop or select it here.</li>
+      </ol>
       <p class="version">Version {{VERSION}}</p>
     </div>
-  </div>
-  <footer>
-    <button class="fy-btn is-primary" id="choose"><span class="fy-glyph"><img data-icon="import" alt=""></span>Import json</button>
+    <div class="card paste" id="drop" role="button" tabindex="0">
+      <img data-icon="clipboard" alt="">
+      <span>Paste, drop or select json file</span>
+    </div>
+    <p id="pickError" class="error" role="alert" hidden></p>
+    <div class="divider">No capture yet?</div>
+    <div class="start">
+      <button class="fy-btn" id="sample">Try sample <span class="fy-glyph"><img data-icon="arrow" alt=""></span></button>
+      <a class="fy-btn" href="https://anorexus.github.io/iris/#install" target="_blank" rel="noreferrer">Install extension <span class="fy-glyph"><img data-icon="arrow" alt=""></span></a>
+    </div>
     <input id="file" type="file" accept=".json,application/json" hidden>
-  </footer>
+  </div>
 </section>
 
 <section id="review" hidden>

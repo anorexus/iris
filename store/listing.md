@@ -102,7 +102,7 @@ No login needed. Open any normal web page, click the Iris icon and choose Captur
 ```
 Iris rebuilds a web page as layers you can edit: real text, vectors, images and frames.
 
-Click "Try a sample" to see it work right away.
+Click "Try sample" to see it work right away.
 
 HOW IT WORKS
 1. Capture a page or element with the free Iris extension for Chrome, or use a capture file someone sent you.

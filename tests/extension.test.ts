@@ -89,6 +89,31 @@ async function tabIdFor(helper: Page, url: string, ctx = shared): Promise<number
   return helper.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)!.id!, url);
 }
 
+/** A pill left by an older Iris: magenta, over the whole viewport, and it puts itself back when removed. */
+async function addLeftoverPill(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const old = document.createElement('iris-resizer');
+    old.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:#f0f';
+    old.attachShadow({ mode: 'closed' }).innerHTML = '<b>Viewport size</b>';
+    document.documentElement.appendChild(old);
+    new MutationObserver(() => old.isConnected || document.documentElement.appendChild(old)).observe(document.documentElement, { childList: true });
+  });
+}
+
+/** How many pixels of a capture's screenshot show that pill. */
+function magentaPixels(page: Page, shot: { pngBase64: string }): Promise<number> {
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const g = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    g.drawImage(image, 0, 0);
+    const px = g.getImageData(0, 0, image.width, image.height).data;
+    let n = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] === 255 && px[i + 1] === 0 && px[i + 2] === 255) n++;
+    return n;
+  }, shot.pngBase64);
+}
+
 describe.skipIf(!hasBuild)('extension (built dist/)', () => {
   it('full page: captures through the service worker and opens the viewer', async () => {
     const page = await shared.newPage();
@@ -282,12 +307,17 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     await page.mouse.click(title!.x + 5, title!.y + 5); // locks .card__title
     await page.keyboard.press('ArrowUp'); // .card__body
     await page.keyboard.press('ArrowUp'); // .card
+    await addLeftoverPill(page);
     const viewerPromise = shared.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
     await page.keyboard.press('Enter');
     const viewer = await viewerPromise;
     await viewer.waitForSelector('header');
     expect(await viewer.locator('.right .muted').first().getAttribute('title')).toContain('selection');
     expect(await viewer.locator('.tree > ul > li > .row .n').first().innerText()).toBe('card');
+    const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download json').click()]);
+    const text = await readFile((await dl.path())!, 'utf8');
+    expect(text).not.toMatch(/iris-(resizer|panel|picker)|Viewport size/);
+    expect(await magentaPixels(viewer, JSON.parse(text).screenshot)).toBe(0);
     // Picker UI and root marker are gone from the page; the click did not navigate the link.
     expect(await page.locator('iris-picker').count()).toBe(0);
     expect(await page.locator('[data-iris-root]').count()).toBe(0);
@@ -384,8 +414,9 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     await page.mouse.click(again.x + again.width - 40, again.y - 12 - 9 * 36 - 16);
     await expect.poll(() => page.evaluate(() => [outerWidth, outerHeight]), { timeout: 3000 }).toEqual([1600, 1000]);
 
-    // Capture while it shows.
+    // Capture while it shows, next to one left by an older Iris that puts itself back when removed.
     expect(await pill.count()).toBe(1);
+    await addLeftoverPill(page);
     const viewerPromise = ctx.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
     await helper.evaluate((id) => chrome.runtime.sendMessage({ type: 'capture-full', tabId: id }), tabId);
     const viewer = await viewerPromise;
@@ -393,6 +424,7 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download json').click()]);
     const text = await readFile((await dl.path())!, 'utf8');
     expect(text).not.toMatch(/iris-resizer|Viewport size/);
+    expect(await magentaPixels(viewer, JSON.parse(text).screenshot)).toBe(0);
     await ctx.close();
   }, 60_000);
 

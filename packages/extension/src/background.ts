@@ -34,6 +34,8 @@ async function clearPage(tabId: number): Promise<void> {
     const w = window as unknown as { __irisResizer?: () => void; __irisPanel?: () => void };
     w.__irisResizer?.();
     w.__irisPanel?.();
+    // Leftovers of an Iris that was reloaded or updated since: their functions are out of reach from here.
+    document.querySelectorAll('iris-resizer,iris-panel,iris-picker').forEach((el) => el.remove());
   };
   await chrome.scripting.executeScript({ target: { tabId }, func }).catch(() => undefined);
 }

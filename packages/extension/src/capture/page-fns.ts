@@ -27,7 +27,8 @@ export async function prepPage(scrollToTop: boolean, rootAttr: string): Promise<
   const width = document.documentElement.clientWidth;
   const style = document.createElement('style');
   style.id = '__iris_capture_style';
-  style.textContent = 'html{scrollbar-width:none!important}';
+  // Iris's own pill and panel are taken out before, but a resize can bring back the pill of an older, reloaded Iris.
+  style.textContent = 'html{scrollbar-width:none!important}iris-resizer,iris-panel,iris-picker{display:none!important}';
   document.documentElement.appendChild(style);
   let moved = document.documentElement.clientWidth !== width || (scrollToTop && (window.scrollX !== 0 || window.scrollY !== 0));
   // A video that has no frame yet would be photographed as nothing.

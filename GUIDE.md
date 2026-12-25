@@ -59,8 +59,8 @@ Chrome shows a "started debugging this browser" bar during capture. This is expe
 
 1. Run the Iris plugin.
 2. Add the capture, either way:
-   - Click **Paste clipboard here**, then press `Ctrl+V` (`Cmd+V` on Mac).
-   - Click **Import json** and pick the file.
+   - Press `Ctrl+V` (`Cmd+V` on Mac) to paste a copied capture.
+   - Drop the json file on the card, or click the card to select it.
 3. Check the fonts list. **Substituted** or **Missing** fonts change how text looks. Install the font and import again for a closer match.
 4. Click **Proceed**.
 5. Review the match score and warnings. **Paste to file** adds the difference heatmap (red = different) next to the import.

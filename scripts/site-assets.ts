@@ -61,7 +61,7 @@ try {
   await page.evaluate(() => document.fonts.ready);
 
   const popup = await ctx.newPage();
-  await popup.setViewportSize({ width: 320, height: 420 });
+  await popup.setViewportSize({ width: 320, height: 432 });
   await popup.goto(`${ext}/popup.html`);
   await popup.evaluate(() => document.fonts.ready);
   await shot(popup, 'popup');

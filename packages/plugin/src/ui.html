@@ -3,6 +3,7 @@
 <body>
 <section id="pick">
   <div class="panel">
+    <span class="pill version">v{{VERSION}}</span>
     <header class="hero">
       <img data-icon="logo" alt="">
       <h1>Iris</h1>
@@ -10,14 +11,11 @@
       <p class="blurb">Turn any web page into editable<br>Figma layers.</p>
       <button class="fy-btn small" id="how" aria-expanded="false" aria-controls="howSteps">See how it works <span class="fy-glyph"><img data-icon="arrow" alt=""></span></button>
     </header>
-    <div id="howSteps" class="card steps" hidden>
-      <ol>
-        <li>Capture a page or element with the Iris extension for Chrome.</li>
-        <li>Copy the capture, or save it as a json file.</li>
-        <li>Paste, drop or select it here.</li>
-      </ol>
-      <p class="version">Version {{VERSION}}</p>
-    </div>
+    <ol id="howSteps" class="card steps" hidden>
+      <li>Capture a page or element with the Iris extension for Chrome.</li>
+      <li>Copy the capture, or save it as a json file.</li>
+      <li>Paste, drop or select it here.</li>
+    </ol>
     <div class="card paste" id="drop" role="button" tabindex="0">
       <img data-icon="clipboard" alt="">
       <span>Paste, drop or select json file</span>

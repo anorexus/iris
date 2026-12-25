@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(await readFile(path.join(root, 'packages/extension/dist/manifest.json'), 'utf8'));
 const version = manifest.version_name ?? manifest.version;
-if (!(await readFile(path.join(root, 'packages/plugin/dist/ui.html'), 'utf8')).includes(`Version ${version}<`)) throw new Error(`The plugin was not built as ${version}. Run npm run build.`);
+if (!(await readFile(path.join(root, 'packages/plugin/dist/ui.html'), 'utf8')).includes(`>v${version}<`)) throw new Error(`The plugin was not built as ${version}. Run npm run build.`);
 const files = [];
 const store = [];
 async function add(from, to, list = files) {

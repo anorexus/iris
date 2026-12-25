@@ -38,12 +38,12 @@ const banner = (h: number, left: number, title: number, name: string, right: num
 
 const pages: [name: string, w: number, h: number, html: string][] = [
   ['chrome-1-layers', 1280, 800, wide('Turn any web page into editable layers', 'Text stays text. Vectors stay vectors.', outlined(1040, 500))],
-  ['chrome-2-popup', 1280, 800, side('Capture in one click', 'Take the full page or a single element. No account needed.', 'popup', 480, 630)],
+  ['chrome-2-popup', 1280, 800, side('Capture in one click', 'Take the full page or a single element. No account needed.', 'popup', 480, 648)],
   ['chrome-3-picker', 1280, 800, wide('Pick just the part you need', 'Click an element, then click Capture.', plain('picker', 870), 870)],
   ['chrome-4-result', 1280, 800, wide('Check it, then copy it', 'Your capture stays on your computer until you share it.', plain('viewer'))],
   ['chrome-5-plugin', 1280, 800, side('Paste it into the Iris plugin', 'The free plugin rebuilds the page as layers in your design file.', 'plugin', 480, 720)],
   ['chrome-promo-440x280', 440, 280, `<div style="height:280px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">${brand(44)}<h1 style="font-size:28px;margin-top:20px">Web pages to<br>editable layers</h1></div>`],
-  ['chrome-marquee-1400x560', 1400, 560, banner(560, 120, 64, 'popup', 140, 366, 480)],
+  ['chrome-marquee-1400x560', 1400, 560, banner(560, 120, 64, 'popup', 140, 366, 494)],
   ['figma-thumbnail-1920x1080', 1920, 1080, banner(1080, 140, 92, 'plugin', 140, 620, 930)],
 ];
 

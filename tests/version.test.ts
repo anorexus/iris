@@ -31,6 +31,6 @@ describe('version', () => {
   it.skipIf(!existsSync(MANIFEST) || !existsSync(UI))('builds the extension and the plugin with the same version', async () => {
     const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
     expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(await readFile(UI, 'utf8')).toContain(`Version ${manifest.version_name ?? manifest.version}<`);
+    expect(await readFile(UI, 'utf8')).toContain(`>v${manifest.version_name ?? manifest.version}<`);
   });
 });

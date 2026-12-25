@@ -3,7 +3,7 @@ import type { Msg, Reply } from './messages';
 const $ = (id: string) => document.getElementById(id)!;
 
 const manifest = chrome.runtime.getManifest();
-$('version').textContent = manifest.version_name ?? manifest.version;
+$('version').textContent = `v${manifest.version_name ?? manifest.version}`;
 
 function showError(text: string) {
   const el = $('error');

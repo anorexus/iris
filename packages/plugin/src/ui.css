@@ -5,7 +5,7 @@ h1,h2,p,dl,dd,ol,ul{margin:0}
 section{display:flex;flex-direction:column;height:100%;padding:4px}
 .panel{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:12px 16px;background:var(--background-primary);border-radius:12px 12px 0 0;box-shadow:inset 0 1px 2px rgba(255,255,255,.04);scrollbar-width:none}
 .panel>*{flex-shrink:0}
-#pick .panel{padding:12px;border-radius:12px}
+#pick .panel{position:relative;padding:12px;border-radius:12px}
 #pick .hero{padding-bottom:16px}
 footer{display:flex;gap:8px;padding:12px 16px;background:var(--background-primary);border-radius:0 0 12px 12px;box-shadow:0 -8px 12px rgba(0,0,0,.12)}
 footer .fy-btn{flex:1}
@@ -25,8 +25,7 @@ h2,.status,.subtitle{font-size:var(--type-title-m-size);line-height:var(--type-t
 .hero>img{width:48px;height:48px;margin-bottom:12px}
 .center{align-items:center;justify-content:center;gap:12px}
 .card{border:1px solid var(--outline-low);border-radius:12px}
-.steps{display:flex;flex-direction:column;gap:8px;padding:12px 16px;color:var(--typography-body)}
-.steps ol{padding-left:16px}
+.steps{padding:12px 16px 12px 32px;color:var(--typography-body)}
 .paste{flex:1 0 140px;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;padding:12px 16px;text-align:center;color:var(--typography-tertiary);cursor:pointer}
 .paste img{width:24px;height:24px}
 .paste:focus-visible,.paste.over{outline:none;border-color:var(--outline-high)}
@@ -34,7 +33,7 @@ h2,.status,.subtitle{font-size:var(--type-title-m-size);line-height:var(--type-t
 .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--background-secondary);box-shadow:0 1px 1px rgba(255,255,255,.08)}
 .start{display:flex;gap:4px}
 .start .fy-btn{flex:1;padding-left:16px;text-decoration:none}
-.version{color:var(--typography-tertiary);font-size:var(--type-caption-l-size);line-height:var(--type-caption-l-line)}
+.version{position:absolute;top:12px;right:12px;background:linear-gradient(to bottom,rgba(255,255,255,.12),rgba(255,255,255,.32))}
 .error{color:var(--typography-negative);overflow-wrap:anywhere}
 hr{width:100%;height:1px;margin:0;border:0;background:var(--background-secondary);box-shadow:0 1px 1px rgba(255,255,255,.08)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:12px;margin-top:-4px}
@@ -42,7 +41,7 @@ dt{color:var(--typography-body)}
 dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .warning-text,.count{color:var(--typography-warning)}
 #fonts{display:flex;flex-direction:column;gap:12px;margin-top:-4px}
-#fonts .card{display:flex;flex-direction:column;gap:12px;padding:8px;color:var(--typography-body)}
+#fonts .card{border:0;box-shadow:0 0 0 1px var(--outline-low);display:flex;flex-direction:column;gap:12px;padding:8px;color:var(--typography-body)}
 .font-info{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding-bottom:8px}
 .pair{display:flex;justify-content:space-between;gap:10px;width:100%;padding:0 4px;text-align:right}
 .fy-btn.font-link{height:32px;padding-left:12px;text-decoration:none}
@@ -51,14 +50,14 @@ dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .heatmap{position:relative;display:flex;align-items:center;justify-content:center;height:240px;border-radius:12px;background:var(--background-tertiary);overflow:hidden}
 .heatmap canvas{max-width:100%;max-height:100%}
 .heatmap .fy-btn{position:absolute;right:8px;bottom:8px}
-.warn-head{display:flex;align-items:center;gap:4px;margin-top:12px;color:var(--typography-body)}
+.warn-head{display:flex;align-items:center;gap:4px;margin-top:16px;color:var(--typography-body)}
 .warn-head img{width:24px;height:24px}
 .count{margin-left:auto;font-weight:500}
 #warns{display:flex;flex-direction:column;gap:12px;padding:0;list-style:none;margin-top:-4px}
-#warns li{display:flex;flex-direction:column;gap:4px;padding:8px 12px;border:1px solid var(--outline-low);border-radius:12px;overflow-wrap:anywhere}
+#warns li{display:flex;flex-direction:column;gap:4px;padding:8px 12px;box-shadow:0 0 0 1px var(--outline-low);border-radius:12px;overflow-wrap:anywhere}
 #warns span{color:var(--typography-body)}
 #warns code{font:500 var(--type-body-s-size)/var(--type-body-s-line) var(--font-family-sans)}
-#result .hero{padding-bottom:12px}
+#result .hero .hint{font-size:var(--type-caption-l-size);line-height:var(--type-caption-l-line);font-weight:500}
 [hidden]{display:none!important}
 .fy-btn img[data-icon="refresh"]{padding:2.5px}
 .spin-logo{position:relative;width:48px;height:48px}

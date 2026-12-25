@@ -1,6 +1,7 @@
 /**
  * Viewport size pill, injected into tabs where the user clicked the Iris icon.
  * Appears at the bottom right while the window is being resized and fades out within 5 s.
+ * In a phone-size window it stays, because that window has no toolbar: its logo opens the menu.
  * The fields and the preset menu resize the window. Nothing is in the page while the pill is hidden.
  */
 import logo from '../../../assets/logomark-round.svg';
@@ -13,7 +14,7 @@ import type { Msg } from './messages';
 import { sizeControls } from './size';
 
 (() => {
-  const w = window as unknown as { __irisResizer?: () => void; __irisPanel?: () => void };
+  const w = window as unknown as { __irisResizer?: () => void; __irisPanel?: () => void; __irisPill?: (show: boolean) => void };
   if (w.__irisResizer) return; // already watching
 
   const FADE = 400;
@@ -44,17 +45,19 @@ import { sizeControls } from './size';
       button{justify-content:center;width:32px;height:32px;padding:0;border:1px solid rgba(255,255,255,.08);border-radius:32px;background:#18181a;color:#e8e8e8;font:inherit;cursor:pointer}
       button:hover{filter:brightness(1.3)}
       button:focus-visible{outline:2px solid rgba(255,255,255,.48);outline-offset:1px}
+      .logo{width:28px;height:28px;border:0;background:none}
       .close{border-color:transparent;background:#0e0e10;background-clip:padding-box;box-shadow:0 1px 1px rgba(255,255,255,.08)}
-      .menu{position:absolute;right:0;bottom:calc(100% + 8px);display:grid;gap:4px;padding:4px;border-radius:12px;background:#18181a;box-shadow:inset 0 1px 2px rgba(255,255,255,.04)}
+      .menu{position:absolute;right:0;bottom:calc(100% + 8px);display:grid;max-height:calc(100vh - 64px);overflow:auto;scrollbar-width:none;gap:4px;padding:4px;border-radius:12px;background:#18181a;box-shadow:inset 0 1px 2px rgba(255,255,255,.04)}
       .menu[hidden]{display:none}
-      .menu button{width:auto;padding:0 12px;border:0;border-radius:8px;font-weight:500}
+      .menu button{justify-content:space-between;gap:24px;width:auto;padding:0 12px;border:0;border-radius:8px;font-weight:500}
+      .menu span{color:#8c8c8d;font-weight:400}
       .menu button:hover{background:#242426;filter:none}
       @media (max-width:420px){.title span{display:none}}
     </style>
     <div class="wrap">
       <div class="menu" id="presets" hidden></div>
       <div class="bar" role="group" aria-label="Viewport size">
-        <div class="title">${logo}<span>Viewport size</span></div>
+        <div class="title"><button class="logo" aria-label="Open Iris" title="Open Iris">${logo}</button><span>Viewport size</span></div>
         <div class="size">${field('Width')}${close}${field('Height')}</div>
         <div class="buttons">
           <button class="more" aria-label="Preset sizes" title="Preset sizes" aria-expanded="false" aria-controls="presets">${down}</button>
@@ -70,6 +73,8 @@ import { sizeControls } from './size';
   let outer = [window.outerWidth, window.outerHeight];
   let timer = 0;
 
+  /** Only a window without tabs and toolbar can be this narrow. */
+  const phone = () => window.outerWidth < 500;
   const viewport = () => [window.innerWidth, window.innerHeight];
 
   function show() {
@@ -85,7 +90,7 @@ import { sizeControls } from './size';
 
   function fade() {
     // Stay while it is in use.
-    if (wrap.matches(':hover') || controls.editing()) {
+    if (phone() || wrap.matches(':hover') || controls.editing()) {
       timer = window.setTimeout(fade, HOLD);
       return;
     }
@@ -121,10 +126,20 @@ import { sizeControls } from './size';
   // Typing here must not trigger the page's keyboard shortcuts.
   for (const type of ['keydown', 'keypress', 'keyup']) host.addEventListener(type, (e) => e.stopPropagation());
   shadow.querySelector('button.close')!.addEventListener('click', remove);
+  shadow.querySelector('.logo')!.addEventListener('click', () => {
+    const msg: Msg = { type: 'open-menu' };
+    chrome.runtime.sendMessage(msg).catch(() => undefined);
+  });
   window.addEventListener('resize', onResize);
+  w.__irisPill = (visible) => {
+    if (!visible) remove();
+    else if (phone()) show();
+  };
   w.__irisResizer = () => {
     window.removeEventListener('resize', onResize);
     remove();
     w.__irisResizer = undefined;
+    w.__irisPill = undefined;
   };
+  if (!w.__irisPanel) w.__irisPill(true);
 })();

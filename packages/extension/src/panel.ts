@@ -19,7 +19,7 @@ import type { Msg, Reply } from './messages';
 import { sizeControls } from './size';
 
 (() => {
-  const w = window as unknown as { __irisPanel?: () => void; __irisPicker?: () => void };
+  const w = window as unknown as { __irisPanel?: () => void; __irisPicker?: () => void; __irisPill?: (show: boolean) => void };
   if (w.__irisPanel) return w.__irisPanel(); // a second click on the icon closes it
   w.__irisPicker?.(); // the picker blocks clicks on everything but itself
 
@@ -84,6 +84,7 @@ import { sizeControls } from './size';
     fonts.forEach((f) => pageFonts.delete(f));
     if (hadFocus && focused instanceof HTMLElement) focused.focus({ preventScroll: true });
     w.__irisPanel = undefined;
+    w.__irisPill?.(true);
   }
 
   async function run(type: 'panel-full' | 'panel-pick' | 'panel-last') {
@@ -123,4 +124,5 @@ import { sizeControls } from './size';
   document.documentElement.appendChild(host);
   panel.focus({ preventScroll: true });
   w.__irisPanel = close;
+  w.__irisPill?.(false);
 })();

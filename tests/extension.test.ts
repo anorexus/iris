@@ -332,8 +332,8 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     const moved = (await page.locator('iris-panel').boundingBox())!;
     await page.mouse.click(moved.x + 288, fieldY); // the presets
     if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/panel-presets.png` });
-    await page.mouse.click(moved.x + 260, fieldY - 16 - 12 - 16 - 36); // the fourth one
-    await expect.poll(size, { timeout: 3000 }).toEqual([1024, 768]);
+    await page.mouse.click(moved.x + 260, fieldY - 16 - 12 - 16 - 5 * 36); // MacBook Air
+    await expect.poll(size, { timeout: 3000 }).toEqual([1280, 832]);
     await page.waitForTimeout(600);
     expect(await pill.count()).toBe(0);
     await page.keyboard.press('Escape');
@@ -371,17 +371,17 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     await page.keyboard.press('Enter');
     await expect.poll(size, { timeout: 3000 }).toEqual([900, height]);
 
-    // Open the presets and pick the third one, 1280 × 800.
+    // Open the presets and pick MacBook Air, 1280 × 832.
     const open = (await pill.boundingBox())!;
     await page.mouse.click(open.x + open.width - 56, open.y + 20);
     if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/presets.png` });
-    await page.mouse.click(open.x + open.width - 40, open.y - 12 - 2 * 36 - 16);
-    await expect.poll(size, { timeout: 3000 }).toEqual([1280, 800]);
+    await page.mouse.click(open.x + open.width - 40, open.y - 12 - 5 * 36 - 16);
+    await expect.poll(size, { timeout: 3000 }).toEqual([1280, 832]);
 
     // Larger than the screen: the window stops at the screen's edges instead of failing.
     const again = (await pill.boundingBox())!;
     await page.mouse.click(again.x + again.width - 56, again.y + 20);
-    await page.mouse.click(again.x + again.width - 40, again.y - 12 - 4 * 36 - 16);
+    await page.mouse.click(again.x + again.width - 40, again.y - 12 - 9 * 36 - 16);
     await expect.poll(() => page.evaluate(() => [outerWidth, outerHeight]), { timeout: 3000 }).toEqual([1600, 1000]);
 
     // Capture while it shows.
@@ -393,6 +393,66 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download json').click()]);
     const text = await readFile((await dl.path())!, 'utf8');
     expect(text).not.toMatch(/iris-resizer|Viewport size/);
+    await ctx.close();
+  }, 60_000);
+
+  it('phone sizes: move the page to a small window and back, without a reload', async () => {
+    const ctx = await chromium.launchPersistentContext('', {
+      channel: 'chromium', headless: true, viewport: null,
+      args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, '--enable-unsafe-extension-debugging', '--window-size=1100,800', '--screen-info={1600x1000}'],
+    });
+    if (!ctx.serviceWorkers().length) await ctx.waitForEvent('serviceworker');
+    const page = await ctx.newPage();
+    const url = `${base}/card.html`;
+    await page.goto(url);
+    const helper = await extPage(ctx);
+    const tabId = await tabIdFor(helper, url, ctx);
+    await page.evaluate(() => ((window as unknown as { kept: boolean }).kept = true));
+    const size = () => page.evaluate(() => [innerWidth, innerHeight]);
+    const type = () => helper.evaluate(async (id) => (await chrome.windows.get((await chrome.tabs.get(id)).windowId)).type, tabId);
+    const panel = page.locator('iris-panel');
+    const pill = page.locator('iris-resizer');
+    const preset = async (fromBottom: number) => {
+      const box = (await panel.boundingBox())!;
+      await page.mouse.click(box.x + 288, box.y + 428);
+      await page.mouse.click(box.x + 260, box.y + 428 - 44 - fromBottom * 36);
+    };
+    await preset(0); // iPhone 16
+    await expect.poll(size, { timeout: 5000 }).toEqual([393, 852]);
+    expect(await type()).toBe('popup');
+    await page.waitForTimeout(600);
+
+    // No toolbar here: the pill takes over when the menu closes, and opens it again.
+    await page.keyboard.press('Escape');
+    expect(await panel.count()).toBe(0);
+    await page.waitForTimeout(5500);
+    expect(await pill.count()).toBe(1);
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/phone.png` });
+    const box = (await pill.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    await page.mouse.click(box.x + 18, box.y + 20);
+    await panel.waitFor({ state: 'attached', timeout: 2000 });
+    expect(await pill.count()).toBe(0);
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/phone-panel.png` });
+
+    const viewerPromise = ctx.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
+    const open = (await panel.boundingBox())!;
+    await page.mouse.click(open.x + 160, open.y + 216); // Capture full page
+    const viewer = await viewerPromise;
+    await viewer.waitForSelector('header');
+    const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download json').click()]);
+    const text = await readFile((await dl.path())!, 'utf8');
+    expect(JSON.parse(text).viewport.width).toBe(393);
+    expect(text).not.toMatch(/iris-resizer|Viewport size/);
+
+    await pill.waitFor({ state: 'attached', timeout: 3000 }); // back after the capture
+    const after = (await pill.boundingBox())!;
+    await page.mouse.click(after.x + 18, after.y + 20);
+    await panel.waitFor({ state: 'attached', timeout: 2000 });
+    await preset(5); // MacBook Air
+    await expect.poll(size, { timeout: 5000 }).toEqual([1280, 832]);
+    expect(await type()).toBe('normal');
+    expect(await page.evaluate(() => (window as unknown as { kept: boolean }).kept)).toBe(true);
     await ctx.close();
   }, 60_000);
 

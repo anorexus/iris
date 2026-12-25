@@ -44,6 +44,30 @@ function measure() {
   return { inner: [innerWidth, innerHeight], area: { left: s.availLeft, top: s.availTop, width: s.availWidth, height: s.availHeight } };
 }
 
+/** Chrome keeps windows with tabs at least this wide. */
+const MIN_TABBED = 500;
+
+/**
+ * Put the tab in a window that can be this narrow: a small one without tabs or toolbar for phones,
+ * and a normal one again above that. The page is not reloaded.
+ */
+async function fitWindowType(tabId: number, width: number): Promise<void> {
+  const tab = await chrome.tabs.get(tabId);
+  const win = await chrome.windows.get(tab.windowId);
+  if (width < MIN_TABBED && win.type === 'normal') await chrome.windows.create({ tabId, type: 'popup' });
+  else if (width >= MIN_TABBED && win.type === 'popup') {
+    const same = (w?: chrome.windows.Window) => w?.type === 'normal' && w.incognito === win.incognito;
+    const last = await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => undefined);
+    const home = same(last) ? last : (await chrome.windows.getAll({ windowTypes: ['normal'] })).find(same);
+    if (home) {
+      await chrome.tabs.move(tabId, { windowId: home.id!, index: -1 });
+      await chrome.tabs.update(tabId, { active: true });
+      await chrome.windows.update(home.id!, { focused: true });
+    } else await chrome.windows.create({ tabId });
+  } else return;
+  await new Promise((r) => setTimeout(r, 250));
+}
+
 let resizeRun = 0;
 let resizing: Promise<void> = Promise.resolve();
 
@@ -51,21 +75,23 @@ let resizing: Promise<void> = Promise.resolve();
 async function resizeWindow(tab: chrome.tabs.Tab, width: number, height: number): Promise<void> {
   const run = ++resizeRun; // a newer request replaces this one
   const zoom = await chrome.tabs.getZoom(tab.id!);
+  await fitWindowType(tab.id!, width * zoom);
+  const { windowId } = await chrome.tabs.get(tab.id!);
   // Leaving the maximized state and wrapped toolbars change the space around the page, so measure again after each step.
   for (let i = 0; i < 3; i++) {
     const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id! }, func: measure });
     const { inner, area } = result!;
     const dw = Math.round((width - inner[0]) * zoom);
     const dh = Math.round((height - inner[1]) * zoom);
-    const win = await chrome.windows.get(tab.windowId);
+    const win = await chrome.windows.get(windowId);
     if ((!dw && !dh) || run !== resizeRun) return;
-    if (win.state !== 'normal') await chrome.windows.update(tab.windowId, { state: 'normal' });
+    if (win.state !== 'normal') await chrome.windows.update(windowId, { state: 'normal' });
     // Chrome refuses a window that is mostly off screen, so shrink and move it to fit.
     const w = Math.min(win.width! + dw, area.width);
     const h = Math.min(win.height! + dh, area.height);
     const left = Math.max(area.left, Math.min(win.left!, area.left + area.width - w));
     const top = Math.max(area.top, Math.min(win.top!, area.top + area.height - h));
-    await chrome.windows.update(tab.windowId, { left, top, width: w, height: h });
+    await chrome.windows.update(windowId, { left, top, width: w, height: h });
     await new Promise((r) => setTimeout(r, 250));
   }
 }
@@ -188,6 +214,9 @@ chrome.runtime.onMessage.addListener((msg: Msg, sender, sendResponse: (r: Reply)
         await runCapture(sender.tab.id, 'selection');
       } else if (msg.type === 'picker-cancelled' && sender.tab?.id !== undefined) {
         await watchResize(sender.tab.id);
+        sendResponse({ ok: true });
+      } else if (msg.type === 'open-menu' && sender.tab?.id !== undefined) {
+        await openMenu(sender.tab.id);
         sendResponse({ ok: true });
       } else if (msg.type === 'watch-resize') {
         await watchResize(msg.tabId);

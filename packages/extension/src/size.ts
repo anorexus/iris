@@ -1,5 +1,17 @@
 /** The two size fields and the preset menu, shared by the resize pill, the panel and the popup. */
-const PRESETS = [[1920, 1080], [1440, 900], [1280, 800], [1024, 768], [768, 1024]];
+// Sizes as in Figma's frame presets where it has the device.
+const PRESETS: [string, number, number][] = [
+  ['Desktop', 1920, 1080],
+  ['MacBook Pro 16″', 1728, 1117],
+  ['MacBook Pro 14″', 1512, 982],
+  ['Laptop', 1366, 768],
+  ['MacBook Air', 1280, 832],
+  ['iPad Pro 11″', 834, 1194],
+  ['iPad mini', 744, 1133],
+  ['iPhone 16 Pro Max', 440, 956],
+  ['Android', 412, 917],
+  ['iPhone 16', 393, 852],
+];
 
 export interface SizeControls {
   /** Show the current viewport size, without disturbing a field that is being typed in. */
@@ -16,7 +28,7 @@ export function sizeControls(root: ShadowRoot | Document, viewport: () => number
   const inputs = Array.from(root.querySelectorAll('input'));
   const menu = root.querySelector('.menu') as HTMLElement;
   const more = root.querySelector('.more') as HTMLButtonElement;
-  menu.innerHTML = PRESETS.map(([x, y]) => `<button data-size="${x},${y}">${x} × ${y}</button>`).join('');
+  menu.innerHTML = PRESETS.map(([name, x, y]) => `<button data-size="${x},${y}">${name}<span>${x} × ${y}</span></button>`).join('');
   let cancelled = false;
 
   const current = () => inputs.find((input) => input === root.activeElement);
@@ -73,7 +85,7 @@ export function sizeControls(root: ShadowRoot | Document, viewport: () => number
   });
   more.addEventListener('click', () => toggleMenu(menu.hidden));
   menu.addEventListener('click', (e) => {
-    const size = (e.target as HTMLElement).dataset.size?.split(',').map(Number);
+    const size = (e.target as HTMLElement).closest('button')?.dataset.size?.split(',').map(Number);
     if (!size) return;
     toggleMenu(false);
     resize(size[0], size[1]);

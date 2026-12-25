@@ -72,6 +72,7 @@ try {
     await page.bringToFront();
     const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
     await cdp.send('Extensions.triggerAction' as never, { id: new URL(ext).host, targetId: targetInfos.find((t) => t.url === url)!.targetId } as never);
+    await page.waitForSelector('iris-panel', { state: 'attached' }); // the click opens the menu
     return popup.evaluate(async ([t, u]) => {
       const tab = (await chrome.tabs.query({})).find((x) => x.url === u)!;
       return chrome.runtime.sendMessage({ type: t, tabId: tab.id });

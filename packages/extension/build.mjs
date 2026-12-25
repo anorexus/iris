@@ -16,7 +16,7 @@ const configs = [
   { ...common, entryPoints: [`${here}src/background.ts`], outfile: `${dist}/background.js`, format: 'esm' },
   { ...common, entryPoints: [`${here}src/popup.ts`], outfile: `${dist}/popup.js`, format: 'esm' },
   { ...common, entryPoints: [`${here}src/viewer.ts`], outfile: `${dist}/viewer.js`, format: 'esm' },
-  { ...common, entryPoints: [`${here}src/picker.ts`], outfile: `${dist}/picker.js`, format: 'iife', loader: { '.svg': 'text', '.woff2': 'binary' } },
+  ...['panel', 'picker', 'resizer'].map((name) => ({ ...common, entryPoints: [`${here}src/${name}.ts`], outfile: `${dist}/${name}.js`, format: 'iife', loader: { '.svg': 'text', '.html': 'text', '.css': 'text', '.woff2': 'binary' } })),
 ];
 await cp(`${here}static`, dist, { recursive: true });
 const { number, label } = irisVersion();

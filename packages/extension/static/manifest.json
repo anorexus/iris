@@ -6,7 +6,6 @@
   "homepage_url": "https://anorexus.github.io/iris/",
   "minimum_chrome_version": "120",
   "action": {
-    "default_popup": "popup.html",
     "default_title": "Iris capture",
     "default_icon": {
       "16": "icons/icon-16.png",

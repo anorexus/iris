@@ -468,7 +468,8 @@ export class MockText extends MockNode {
     if (this.props.textAutoResize === 'WIDTH_AND_HEIGHT') this.width = Math.max(1, Math.max(...this._chars.split(/[\n\u2028]/).map((l) => l.length)) * advance);
     if (this.props.textAutoResize === 'NONE') return;
     const lines = this._chars.split(/[\n\u2028]/).reduce((s, l) => s + Math.max(1, Math.ceil((l.length * advance) / this.width - 1e-9)), 0);
-    this.height = lines * (this.at('lineHeight', 0)?.value ?? size * 1.2);
+    // Figma rounds the height of a text layer up to a whole pixel.
+    this.height = Math.ceil(lines * (this.at('lineHeight', 0)?.value ?? size * 1.2) - 1e-3);
     if (!this.stretching) this.parent?.layout();
   }
   sizeAt(i: number): number {

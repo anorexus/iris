@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Responsive units</title><style>
+@font-face{font-family:"Inter Web";src:url(assets/inter-400.woff2) format("woff2");font-weight:400}
+@font-face{font-family:"Inter Web";src:url(assets/inter-700.woff2) format("woff2");font-weight:700}
+*,*::before,*::after{box-sizing:border-box;font-family:"Inter Web",sans-serif}
+body{margin:0;background:#f3f4f6;color:#111827;font-size:16px;line-height:24px}
+.u-header{position:sticky;top:0;display:flex;justify-content:space-between;padding:16px 24px;background:#111827;color:#fff}
+.u-wrap{max-width:1100px;margin:0 auto;padding:24px}
+.u-wrap>*{margin-bottom:24px}
+.u-center{width:600px;max-width:100%;margin-left:auto;margin-right:auto;padding:16px;background:#fde68a}
+.u-pct{display:flex;gap:16px}.u-pct>div{padding:16px;background:#bfdbfe}.u-p30{width:30%}.u-p70{width:70%}
+.u-ratio{width:100%;aspect-ratio:4/1;background:#a7f3d0}
+.u-photo{display:block;width:100%;height:240px;object-fit:cover}
+.u-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.u-card{position:relative;padding:16px;background:#fff}
+.u-badge{position:absolute;top:8px;right:8px;width:24px;height:24px;border-radius:12px;background:#ef4444}
+.u-chips{display:flex;flex-wrap:wrap;gap:8px}.u-chip{padding:4px 12px;background:#ddd6fe;border-radius:16px}
+.u-min{display:flex;gap:16px}.u-min>div{flex:1;min-width:200px;padding:16px;background:#fbcfe8}
+.u-headline{margin-top:0;font-size:40px;line-height:48px;text-align:center}
+</style></head><body>
+<div class="u-header"><strong>Brand</strong><span>Menu</span></div>
+<div class="u-wrap">
+<h1 class="u-headline">A centred headline that fits on one line at first</h1>
+<div class="u-center">Centred box, 600px wide at most</div>
+<div class="u-pct"><div class="u-p30">Thirty percent</div><div class="u-p70">Seventy percent of the row, with a longer sentence that has to wrap when the page gets narrow.</div></div>
+<div class="u-ratio"></div>
+<img class="u-photo" src="assets/photo.png" alt="">
+<div class="u-cards"><div class="u-card">Card one with some text to wrap in it<i class="u-badge"></i></div><div class="u-card">Card two<i class="u-badge"></i></div><div class="u-card">Card three<i class="u-badge"></i></div><div class="u-card">Card four<i class="u-badge"></i></div></div>
+<div class="u-chips"><span class="u-chip">Design</span><span class="u-chip">Engineering</span><span class="u-chip">Marketing</span><span class="u-chip">Customer support</span><span class="u-chip">Operations</span><span class="u-chip">Finance</span><span class="u-chip">People and culture</span><span class="u-chip">Legal</span></div>
+<div class="u-min"><div>Min 200</div><div>Min 200</div><div>Min 200</div></div>
+</div></body></html>

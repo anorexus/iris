@@ -1,5 +1,6 @@
 /** Debug view: captured tree, counts, warnings, fonts, reference screenshot, export. */
 import type { Capture, IRNode } from '@iris/ir/types';
+import type { Msg } from './messages';
 import { loadLast } from './store';
 // Generated at build time (Ajv standalone): MV3 pages cannot use eval-based validators.
 import validate from '@iris/ir/standalone';
@@ -179,3 +180,11 @@ function render(c: Capture) {
   }
   render(last.capture);
 })();
+
+/** The toolbar icon was clicked on this page. Each run of panel.js opens the menu, or closes it when open. */
+chrome.runtime.onMessage.addListener((msg: Msg) => {
+  if (msg.type !== 'toggle-panel') return;
+  const script = h('script', { src: 'panel.js' });
+  document.head.append(script);
+  script.remove();
+});

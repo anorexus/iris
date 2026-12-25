@@ -5,7 +5,7 @@ import { inferLayout, type Rect } from '../packages/plugin/src/autolayout';
 import { buildCapture } from '../packages/plugin/src/builder';
 import { fontReport } from '../packages/plugin/src/fonts';
 import { launch, captureFixture } from './browser';
-import { MAC_FONTS, MockFigma, MockNode } from './figma-mock';
+import { MAC_FONTS, MockFigma, MockNode, type MockText } from './figma-mock';
 
 const block: LayoutHints = { display: 'block', padding: [0, 0, 0, 0], position: 'static' };
 const flex = (o: Partial<LayoutHints>): LayoutHints => ({ ...block, display: 'flex', flexDirection: 'row', ...o });
@@ -61,13 +61,13 @@ describe('inferLayout', () => {
   });
 });
 
-const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input', 'autolayout', 'resize'];
+const FIXTURES = ['boxes', 'typography', 'fonts-webfont', 'card', 'flex', 'svg-icons', 'pseudo-elements', 'landing', 'table-email', 'broken-input', 'autolayout', 'resize', 'responsive'];
 let browser: Browser;
 const caps = new Map<string, Capture>();
 beforeAll(async () => {
   browser = await launch();
   await Promise.all(FIXTURES.map(async (f) => {
-    const { page, result } = await captureFixture(browser, f);
+    const { page, result } = await captureFixture(browser, f, { width: f === 'responsive' ? 1280 : 1024 });
     caps.set(f, JSON.parse(JSON.stringify(result)));
     await page.close();
   }));
@@ -148,6 +148,38 @@ describe('auto layout import', () => {
     const flexible = nodes((await build('flex', true)).root).find((n) => mode(n) === 'GRID')!;
     flexible.resize(632, flexible.height);
     expect(flexible.children[0].width).toBeCloseTo((632 - 32 - 20) / 3, 6);
+  });
+
+  it('text rewraps and pushes down what follows, and one-line wrapping rows wrap when narrow', async () => {
+    const { root } = await build('responsive', true);
+    const all = nodes(root);
+    const find = (name: string) => all.find((n) => n.name === name)!;
+    const text = (start: string) => all.find((n) => n.name.startsWith(start))! as MockText;
+    // No browser line breaks left: in a card with a badge, or in a flex item with a width of its own.
+    for (const start of ['Card one', 'Seventy percent']) {
+      expect(text(start).characters).not.toContain('\u2028');
+      expect(text(start).layoutSizingHorizontal).toBe('FILL');
+    }
+    const chips = find('u-chips');
+    expect(chips.props.layoutWrap).toBe('WRAP');
+    const height = chips.height;
+    root.resize(390, root.height);
+    root.layoutSizingVertical = 'HUG';
+    expect(chips.height).toBeGreaterThan(height);
+    expect(chips.children[7].y).toBeGreaterThan(chips.children[0].y);
+  });
+
+  it('a frame hugs text whose fractional line height Figma rounds up', async () => {
+    const { root } = await build('landing', true);
+    const texts = nodes(root).filter((n) => n.type === 'TEXT' && n.layoutSizingHorizontal === 'FILL');
+    expect(texts.length).toBeGreaterThan(3);
+    for (const t of texts.filter((t) => t.name.startsWith('Line boxes') || t.name.startsWith('Pixel-perfect'))) {
+      expect(t.parent!.layoutSizingVertical, t.name).toBe('HUG');
+      expect(t.height).toBeLessThanOrEqual(t.parent!.height);
+    }
+    root.resize(390, root.height);
+    root.layoutSizingVertical = 'HUG';
+    for (const t of texts.filter((t) => t.name.startsWith('Line boxes'))) expect(t.parent!.height).toBeGreaterThanOrEqual(t.height);
   });
 
   /** Build a hand-made page: a root frame holding `child` boxes. */

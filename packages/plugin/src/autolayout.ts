@@ -143,7 +143,7 @@ export function inferLayout(size: { width: number; height: number }, items: Rect
 type Child = { ir: IRNode; node: FrameNode | TextNode };
 
 /** Children outside the CSS flow, including a frame's own background images. */
-function isAbsolute(ir: IRNode, parent: IRFrame): boolean {
+export function isAbsolute(ir: IRNode, parent: IRFrame): boolean {
   if (ir.type === 'image' && ir.source.selector === parent.source.selector) return true;
   return /absolute|fixed/.test((ir.type === 'frame' ? ir.layoutHints.position : ir.type === 'text' ? '' : ir.position) || '');
 }
@@ -155,8 +155,14 @@ function restoreSize(node: FrameNode | TextNode, width: number, height: number) 
   if (mode && node.type === 'TEXT') node.textAutoResize = mode;
 }
 
+/** True when the browser broke the text to fit, not only at its own line breaks. */
+const softWraps = (ir: IRNode) => ir.type === 'text' && ir.lines.length > ir.characters.split('\n').length;
+
 /** True when CSS sizes the frame's width from its content. */
 export function shrinks(ir: IRFrame, parent: IRFrame | null): boolean {
+  // Text that had to wrap did not decide how wide its frame is.
+  const flow = ir.children.filter((c) => !isAbsolute(c, ir));
+  if (flow.length === 1 && softWraps(flow[0])) return false;
   const { display, position, flexGrow } = ir.layoutHints;
   if (/^inline/.test(display) || /absolute|fixed/.test(position)) return true;
   if (!parent || !/flex/.test(parent.layoutHints.display)) return false;
@@ -498,11 +504,43 @@ export function tryLayout(createFrame: () => FrameNode, f: FrameNode, ir: IRFram
 }
 
 /**
+ * Figma rounds a text layer's height up to a whole pixel, so text with a fractional line height is a
+ * little taller than its frame, which then could not hug it and would not grow when the text rewraps.
+ * Takes the excess (under 1px in all) out of the line height. Returns how to undo that.
+ */
+function settleText(f: FrameNode, ir: IRFrame, children: Child[]): () => void {
+  const flow = children.filter((c) => !isAbsolute(c.ir, ir));
+  const text = flow[0]?.ir;
+  const t = flow[0]?.node;
+  if (flow.length !== 1 || text.type !== 'text' || t.type !== 'TEXT' || t.textAutoResize !== 'HEIGHT') return () => {};
+  const { padding } = ir.layoutHints;
+  const room = f.height - ir.borders.top.width - ir.borders.bottom.width - padding[0] - padding[2];
+  const over = t.height - room;
+  const target = Math.floor(room + 0.001);
+  if (over <= 0.001 || over > SLACK || target < 1) return () => {};
+  const { x, y } = t;
+  const scaleTo = (k: number, top: number) => {
+    for (const r of text.runs) if (r.end > r.start) t.setRangeLineHeight(r.start, r.end, { unit: 'PIXELS', value: r.lineHeight * k });
+    t.x = x;
+    t.y = top;
+  };
+  const total = text.lines.reduce((s, l) => s + Math.max(0, ...text.runs.filter((r) => r.start < l.end && r.end > l.start).map((r) => r.lineHeight)), 0);
+  if (!(total > target)) return () => {};
+  // Just under the target: a 32-bit rounding error must not add a pixel.
+  // It fits now, so it starts where the content does: browsers round where a line sits, by up to a pixel.
+  const top = ir.borders.top.width + padding[0];
+  scaleTo((target - 0.01) / total, near(y, top, SLACK) ? top : y);
+  return () => scaleTo(1, y);
+}
+
+/**
  * Returns false, with everything where it was, when the frame has no auto layout equivalent.
  * `parent` is null for the root, which keeps the page width.
  */
 export function applyLayout(createFrame: () => FrameNode, f: FrameNode, ir: IRFrame, children: Child[], parent: IRFrame | null): boolean {
+  const undo = settleText(f, ir, children);
   if (applyFlow(createFrame, f, ir, children, parent, new Set())) return true;
+  undo();
 
   // Layers are in paint order; a positioned one (a sticky header) can come after what it stands before.
   const flow = children.filter((c) => !isAbsolute(c.ir, ir));
@@ -562,16 +600,21 @@ function applyFlow(createFrame: () => FrameNode, f: FrameNode, ir: IRFrame, chil
   const text = flow.length === 1 && flow[0].ir.type === 'text' ? flow[0].ir.align : undefined;
   const prefer = text === 'CENTER' || flow.some((c) => near(maxWidthOf(c) ?? -1, c.node.width)) ? 'CENTER' : text === 'RIGHT' ? 'MAX' : undefined;
 
-  const stack = (list: Child[], layout: Layout): Plan => ({
+  const stack = (list: Child[], layout: Layout, wraps = false): Plan => ({
     padding: layout.padding,
     set() {
       f.layoutMode = layout.mode;
-      f.layoutWrap = 'NO_WRAP';
+      f.layoutWrap = wraps ? 'WRAP' : 'NO_WRAP';
+      if (wraps) f.counterAxisSpacing = hints.gap?.[0] ?? 0;
       f.itemSpacing = layout.gap;
       f.primaryAxisAlignItems = layout.primary;
       f.counterAxisAlignItems = layout.counter;
     },
-    size: () => sizeStack(f, ir, parent, list, layout, strokes),
+    size() {
+      sizeStack(f, ir, parent, list, layout, strokes);
+      // A row as wide as its content has nothing to wrap to.
+      if (wraps && f.layoutSizingHorizontal === 'HUG') f.layoutWrap = 'NO_WRAP';
+    },
   });
 
   const grid = /grid/.test(hints.display) ? inferGrid(size, items, strokes, cssPadding, hints) : null;
@@ -630,7 +673,13 @@ function applyFlow(createFrame: () => FrameNode, f: FrameNode, ir: IRFrame, chil
     if (items[0].y < 0 && items[0].y >= -SLACK) items[0].y = 0;
     layout = inferLayout(size, items, strokes, cssPadding, hints, prefer);
   }
-  if (layout) return attempt(f, before, hasStroke, stack(flow, layout));
+  if (layout) {
+    // All on one line now, but CSS lets the row wrap when it gets narrower.
+    const wraps = /flex/.test(hints.display) && hints.flexWrap === 'wrap' && layout.mode === 'HORIZONTAL' && layout.primary !== 'SPACE_BETWEEN' &&
+      flow.length > 1 && !flow.some((c) => c.ir.type === 'frame' && c.ir.layoutHints.flexGrow);
+    if (wraps && attempt(f, before, hasStroke, stack(flow, layout, true))) return true;
+    return attempt(f, before, hasStroke, stack(flow, layout));
+  }
 
   const wrap = inferWrap(size, items, strokes, cssPadding, hints);
   if (wrap) {

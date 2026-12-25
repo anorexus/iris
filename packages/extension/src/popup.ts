@@ -1,4 +1,5 @@
 import type { Msg, Reply } from './messages';
+import { sizeControls } from './size';
 
 const $ = (id: string) => document.getElementById(id)!;
 
@@ -24,6 +25,27 @@ function restricted(url?: string): boolean {
 async function send(msg: Msg): Promise<Reply> {
   return chrome.runtime.sendMessage(msg);
 }
+
+/** The tab's viewport in CSS pixels. Chrome reports it in screen pixels, before page zoom. */
+async function tabSize(tabId: number): Promise<number[]> {
+  const [tab, zoom] = await Promise.all([chrome.tabs.get(tabId), chrome.tabs.getZoom(tabId)]);
+  return [tab.width!, tab.height!].map((v) => Math.round(v / zoom));
+}
+
+// Opening Iris on a tab turns on its viewport size pill there, and shows the size here.
+activeTab().then(async (tab) => {
+  const tabId = tab?.id;
+  if (!tabId || restricted(tab.url)) return;
+  void send({ type: 'watch-resize', tabId });
+  let current = await tabSize(tabId);
+  const size = sizeControls(document, () => [...current], async (width, height) => {
+    await send({ type: 'resize-window', width, height, tabId });
+    current = await tabSize(tabId); // the size Chrome really allowed
+    size.refresh();
+  });
+  size.refresh();
+  $('size').hidden = false;
+});
 
 $('full').addEventListener('click', async () => {
   const tab = await activeTab();

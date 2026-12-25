@@ -5,7 +5,7 @@
  */
 import type { Capture, IRFrame, IRImage, IRNode, IRSvg, IRText, Paint as IRPaint, RGBA, Side, Warning } from '@iris/ir/types';
 import { fitText, pinLines } from './autofit';
-import { tryLayout, shrinks } from './autolayout';
+import { isAbsolute, tryLayout, shrinks } from './autolayout';
 import { fontKey, type FigmaFont } from './fonts';
 import { gradientPaint, gradientWithin, shadowEffects } from './paints';
 
@@ -322,11 +322,11 @@ export async function buildCapture(api: BuilderApi, capture: Capture, opts: Buil
     return lh || ir.runs[0].lineHeight;
   }
 
-  /** Content width of a block that holds only this text, so the text can wrap to it. */
+  /** Content width of a block with only this text in its flow, so the text can wrap to it. */
   function wrapWidth(ir: IRText, box: IRFrame | null, grandparent: IRFrame | null): number | null {
-    if (!opts.autoLayout || !box || box.children.length !== 1 || shrinks(box, grandparent)) return null;
+    if (!opts.autoLayout || !box || box.children.some((c) => c !== ir && !isAbsolute(c, box)) || shrinks(box, grandparent)) return null;
     const { display, padding } = box.layoutHints;
-    if (!/^(block|list-item|table-cell|flow-root)$/.test(display)) return null;
+    if (!/^(block|inline-block|list-item|table-cell|flow-root)$/.test(display)) return null;
     const left = box.box.x + box.borders.left.width + padding[3];
     const width = box.box.x + box.box.width - box.borders.right.width - padding[1] - left;
     return ir.box.x >= left - 0.1 && ir.box.x + ir.box.width <= left + width + 0.1 ? width : null;

@@ -84,6 +84,8 @@ async function tabIdFor(helper: Page, url: string, ctx = shared): Promise<number
   const target = targetInfos.find((t) => t.url === url)!;
   await cdp.send('Extensions.triggerAction' as never, { id: extId, targetId: target.targetId } as never);
   await cdp.detach();
+  // The click opens the menu in the page.
+  await ctx.pages().find((p) => p.url() === url)!.waitForSelector('iris-panel', { state: 'attached' });
   return helper.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)!.id!, url);
 }
 
@@ -111,6 +113,97 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     expect(v.ok, v.ok ? '' : v.errors.join('\n')).toBe(true);
     expect(json.mode).toBe('full');
     await Promise.all([viewer.close(), helper.close(), page.close()]);
+  });
+
+  it('menu: opens in the page as a rounded panel, closes, and captures without itself', async () => {
+    const page = await shared.newPage();
+    const url = `${base}/card.html?menu`;
+    await page.goto(url);
+    const helper = await extPage();
+    await tabIdFor(helper, url);
+    const panel = page.locator('iris-panel');
+    await page.waitForTimeout(300);
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/panel.png` });
+    const box = (await panel.boundingBox())!;
+    expect([box.x + box.width, box.y, box.width]).toEqual([await page.evaluate(() => document.documentElement.clientWidth - 8), 8, 320]);
+
+    await page.keyboard.press('Escape');
+    expect(await panel.count()).toBe(0);
+    await tabIdFor(helper, url);
+    await page.mouse.click(box.x + box.width - 28, box.y + 28); // the close button
+    expect(await panel.count()).toBe(0);
+    await tabIdFor(helper, url);
+    await page.mouse.click(5, 700); // the page
+    expect(await panel.count()).toBe(0);
+
+    await tabIdFor(helper, url);
+    await page.mouse.click(box.x + 160, box.y + 272); // Capture selection
+    await page.waitForSelector('iris-picker', { state: 'attached' });
+    expect(await panel.count()).toBe(0);
+    await tabIdFor(helper, url); // the menu replaces the picker
+    expect(await page.locator('iris-picker').count()).toBe(0);
+    const lastPromise = shared.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
+    await page.mouse.click(box.x + 160, box.y + 328); // Last capture
+    await (await lastPromise).close();
+    expect(await panel.count()).toBe(0);
+
+    await tabIdFor(helper, url);
+    const viewerPromise = shared.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
+    await page.mouse.click(box.x + 160, box.y + 216); // Capture full page
+    const viewer = await viewerPromise;
+    await viewer.waitForSelector('header');
+    const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download json').click()]);
+    const json = await readFile((await dl.path())!, 'utf8');
+    expect(JSON.parse(json).mode).toBe('full');
+    expect(json).not.toMatch(/iris-panel|Capture selection/);
+    expect(await panel.count()).toBe(0);
+    await Promise.all([viewer.close(), helper.close(), page.close()]);
+  });
+
+  it('menu: opens as the panel on the result page too', async () => {
+    const page = await shared.newPage();
+    const url = `chrome-extension://${extId}/viewer.html?menu`;
+    await page.goto(url);
+    const helper = await extPage();
+    const panel = page.locator('iris-panel');
+    await tabIdFor(helper, url);
+    expect(await helper.locator('iris-panel').count()).toBe(0); // only in the clicked tab
+    const box = (await panel.boundingBox())!;
+    const tabs = shared.pages().length;
+    await page.mouse.click(box.x + 160, box.y + 216); // Capture full page: refused, and the last capture is kept
+    await page.waitForTimeout(400);
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/panel-viewer.png` });
+    expect((await panel.boundingBox())!.height).toBeGreaterThan(box.height); // the message
+    expect(shared.pages().length).toBe(tabs);
+    await page.keyboard.press('Escape');
+    expect(await panel.count()).toBe(0);
+
+    await tabIdFor(helper, url);
+    const opened = shared.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
+    await page.mouse.click(box.x + 160, box.y + 328); // Last capture
+    await (await opened).close();
+    await expect.poll(() => panel.count()).toBe(0);
+    await Promise.all([helper.close(), page.close()]);
+  });
+
+  it("menu: falls back to Chrome's popup where the panel cannot be used", async () => {
+    const page = await shared.newPage();
+    const sw = shared.serviceWorkers().find((s) => s.url().includes(extId))!;
+    const popups = () => sw.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ['POPUP' as chrome.runtime.ContextType] })).length);
+    for (const url of [`${base}/card.html?modal`, 'chrome://version/']) {
+      await page.goto(url);
+      if (url.startsWith(base)) await page.evaluate(() => document.body.appendChild(document.createElement('dialog')).showModal());
+      await page.bringToFront();
+      const cdp = await shared.browser()!.newBrowserCDPSession();
+      const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+      await cdp.send('Extensions.triggerAction' as never, { id: extId, targetId: targetInfos.find((t) => t.url === url)!.targetId } as never);
+      await cdp.detach();
+      await expect.poll(popups, { timeout: 5000 }).toBe(1);
+      expect(await page.locator('iris-panel').count()).toBe(0);
+      await page.bringToFront();
+      await page.mouse.click(5, 700);
+    }
+    await page.close();
   });
 
   it('asks for no access beyond the clicked tab', async () => {
@@ -202,6 +295,107 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     await Promise.all([viewer.close(), helper.close(), page.close()]);
   });
 
+  it('viewport size pill: follows a window resize, takes a typed size, fades within 5 s and is never captured', async () => {
+    // A real window: viewport emulation would hide window resizes from the page.
+    const ctx = await chromium.launchPersistentContext('', {
+      channel: 'chromium', headless: true, viewport: null,
+      args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`, '--enable-unsafe-extension-debugging', '--window-size=1100,800', '--screen-info={1600x1000}'],
+    });
+    if (!ctx.serviceWorkers().length) await ctx.waitForEvent('serviceworker');
+    const page = await ctx.newPage();
+    const url = `${base}/card.html`;
+    await page.goto(url);
+    const helper = await extPage(ctx);
+    const tabId = await tabIdFor(helper, url, ctx);
+    expect(await helper.evaluate((id) => chrome.runtime.sendMessage({ type: 'watch-resize', tabId: id }), tabId)).toEqual({ ok: true });
+    const setWindow = (width: number) => helper.evaluate(async ([id, w]) => {
+      await chrome.windows.update((await chrome.tabs.get(id)).windowId, { width: w });
+    }, [tabId, width]);
+    const pill = page.locator('iris-resizer');
+    const size = () => page.evaluate(() => [innerWidth, innerHeight]);
+    expect(await pill.count()).toBe(0);
+
+    // The menu has the same fields, and shows the size instead of the pill.
+    const panel = (await page.locator('iris-panel').boundingBox())!;
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/panel-size.png` });
+    const fieldY = panel.y + 428;
+    const startHeight = (await size())[1];
+    await page.mouse.click(panel.x + 40, fieldY);
+    await page.keyboard.type('700');
+    await page.keyboard.press('Escape'); // cancels typing, and keeps the menu
+    expect(await page.locator('iris-panel').count()).toBe(1);
+    await page.mouse.click(panel.x + 40, fieldY);
+    await page.keyboard.type('900');
+    await page.keyboard.press('Enter');
+    await expect.poll(size, { timeout: 3000 }).toEqual([900, startHeight]);
+    await page.waitForTimeout(600);
+    const moved = (await page.locator('iris-panel').boundingBox())!;
+    await page.mouse.click(moved.x + 288, fieldY); // the presets
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/panel-presets.png` });
+    await page.mouse.click(moved.x + 260, fieldY - 16 - 12 - 16 - 36); // the fourth one
+    await expect.poll(size, { timeout: 3000 }).toEqual([1024, 768]);
+    await page.waitForTimeout(600);
+    expect(await pill.count()).toBe(0);
+    await page.keyboard.press('Escape');
+    expect(await page.locator('iris-panel').count()).toBe(0);
+
+    await page.evaluate(() => {
+      const t = window as unknown as { last: number; gone: number };
+      addEventListener('resize', () => (t.last = performance.now()));
+      new MutationObserver((ms) => ms.some((m) => m.removedNodes.length) && (t.gone = performance.now())).observe(document.documentElement, { childList: true });
+    });
+    await setWindow(1000);
+    await pill.waitFor({ state: 'attached', timeout: 2000 });
+    await page.waitForTimeout(500);
+    const gap = await pill.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [document.documentElement.clientWidth - r.right, innerHeight - r.bottom, r.height];
+    });
+    expect(gap).toEqual([8, 8, 40]);
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/pill.png` });
+    await pill.waitFor({ state: 'detached', timeout: 7000 });
+    const stayed = await page.evaluate(() => { const t = window as unknown as { last: number; gone: number }; return t.gone - t.last; });
+    expect(stayed).toBeGreaterThan(4500);
+    expect(stayed).toBeLessThanOrEqual(5000);
+
+    // Still there after a reload. Type a width: the first field starts about 270px from the right end.
+    await page.reload();
+    await page.waitForTimeout(300);
+    await setWindow(1050);
+    await pill.waitFor({ state: 'attached', timeout: 2000 });
+    const box = (await pill.boundingBox())!;
+    const height = (await size())[1];
+    await page.mouse.click(box.x + box.width - 250, box.y + 20);
+    await page.keyboard.type('900');
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/typing.png` });
+    await page.keyboard.press('Enter');
+    await expect.poll(size, { timeout: 3000 }).toEqual([900, height]);
+
+    // Open the presets and pick the third one, 1280 × 800.
+    const open = (await pill.boundingBox())!;
+    await page.mouse.click(open.x + open.width - 56, open.y + 20);
+    if (process.env.IRIS_SHOTS) await page.screenshot({ path: `${process.env.IRIS_SHOTS}/presets.png` });
+    await page.mouse.click(open.x + open.width - 40, open.y - 12 - 2 * 36 - 16);
+    await expect.poll(size, { timeout: 3000 }).toEqual([1280, 800]);
+
+    // Larger than the screen: the window stops at the screen's edges instead of failing.
+    const again = (await pill.boundingBox())!;
+    await page.mouse.click(again.x + again.width - 56, again.y + 20);
+    await page.mouse.click(again.x + again.width - 40, again.y - 12 - 4 * 36 - 16);
+    await expect.poll(() => page.evaluate(() => [outerWidth, outerHeight]), { timeout: 3000 }).toEqual([1600, 1000]);
+
+    // Capture while it shows.
+    expect(await pill.count()).toBe(1);
+    const viewerPromise = ctx.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
+    await helper.evaluate((id) => chrome.runtime.sendMessage({ type: 'capture-full', tabId: id }), tabId);
+    const viewer = await viewerPromise;
+    await viewer.waitForSelector('header');
+    const [dl] = await Promise.all([viewer.waitForEvent('download'), viewer.getByText('Download json').click()]);
+    const text = await readFile((await dl.path())!, 'utf8');
+    expect(text).not.toMatch(/iris-resizer|Viewport size/);
+    await ctx.close();
+  }, 60_000);
+
   it.each(['plain', 're-added', 'script-url', 'slow-unload'])("captures a page holding another extension's frame (%s)", async (variant) => {
     const page = await shared.newPage();
     const url = `${base}/card.html?foreign=${variant}`;
@@ -219,7 +413,7 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     await Promise.all([viewer.close(), helper.close(), page.close()]);
   });
 
-  it('refuses a zoomed tab with a clear error', async () => {
+  it('captures a zoomed tab at 100%, then restores its zoom', async () => {
     const page = await shared.newPage();
     const url = `${base}/boxes.html`;
     await page.goto(url);
@@ -229,9 +423,16 @@ describe.skipIf(!hasBuild)('extension (built dist/)', () => {
     const viewerPromise = shared.waitForEvent('page', (p) => p.url().endsWith('/viewer.html') && p !== helper);
     await helper.evaluate((id) => chrome.runtime.sendMessage({ type: 'capture-full', tabId: id }), tabId);
     const viewer = await viewerPromise;
-    await viewer.waitForSelector('h1');
-    expect(await viewer.locator('body').innerText()).toMatch(/zoom is 150%/i);
+    await viewer.waitForSelector('header, h1');
+    expect(await viewer.locator('body').innerText()).not.toMatch(/capture failed/i);
+    const after = await helper.evaluate(async (id) => [await chrome.tabs.getZoom(id), (await chrome.tabs.getZoomSettings(id)).scope], tabId);
+    expect(after).toEqual([1.5, 'per-origin']);
+    // Another tab of the same site keeps the site's zoom.
+    const other = await shared.newPage();
+    await other.goto(`${base}/responsive.html`);
+    const otherId = await tabIdFor(helper, `${base}/responsive.html`);
+    expect(await helper.evaluate((id) => chrome.tabs.getZoom(id), otherId)).toBe(1.5);
     await helper.evaluate((id) => chrome.tabs.setZoom(id, 1), tabId);
-    await Promise.all([viewer.close(), helper.close(), page.close()]);
+    await Promise.all([viewer.close(), helper.close(), page.close(), other.close()]);
   });
 });

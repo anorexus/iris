@@ -17,6 +17,16 @@
         <button id="last"><img src="icons/last.svg" width="24" height="24" alt="">Last capture</button>
       </div>
     </main>
+    <section id="size" aria-labelledby="size-title" hidden>
+      <h2 id="size-title">Viewport size</h2>
+      <div class="size">
+        <label class="field"><input inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Width in pixels"><span>px</span></label>
+        <img src="icons/close.svg" width="12" height="12" alt="">
+        <label class="field"><input inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" aria-label="Height in pixels"><span>px</span></label>
+        <button class="more" aria-label="Preset sizes" title="Preset sizes" aria-expanded="false" aria-controls="presets"><img src="icons/down.svg" width="12" height="12" alt=""></button>
+        <div class="menu" id="presets" hidden></div>
+      </div>
+    </section>
   </div>
   <footer>
     <div class="brand"><img src="icons/logo-mark.svg" width="22" height="12.1" alt="">Iris</div>

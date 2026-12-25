@@ -15,10 +15,10 @@ const IMG = path.join(SITE, 'img');
 const TYPES: Record<string, string> = { '.html': 'text/html', '.woff2': 'font/woff2' };
 
 /** 2x screenshot. The context stays at 1x: Playwright's emulated scale factor disturbs the capture's own screenshot. */
-async function shot(page: Page, name: string): Promise<void> {
-  const { width, height } = page.viewportSize()!;
+async function shot(page: Page, name: string, box?: { x: number; y: number; width: number; height: number }): Promise<void> {
+  const { x, y, width, height } = box ?? { x: 0, y: 0, ...page.viewportSize()! };
   const cdp = await page.context().newCDPSession(page);
-  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x: 0, y: 0, width, height, scale: 2 } });
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', clip: { x, y, width, height, scale: 2 } });
   await writeFile(path.join(IMG, `${name}.png`), Buffer.from(data, 'base64'));
   await cdp.detach();
 }
@@ -60,19 +60,20 @@ try {
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
 
+  // Only sends messages to the worker. The menu's screenshot is of the in-page panel below.
   const popup = await ctx.newPage();
-  await popup.setViewportSize({ width: 320, height: 432 });
   await popup.goto(`${ext}/popup.html`);
-  await popup.evaluate(() => document.fonts.ready);
-  await shot(popup, 'popup');
 
   const cdp = await ctx.browser()!.newBrowserCDPSession();
-  const run = async (type: 'capture-full' | 'start-picker') => {
-    // Click the toolbar icon on the sample page: Iris can only touch a tab after that.
+  /** Click the toolbar icon on the sample page: Iris can only touch a tab after that. */
+  const openMenu = async () => {
     await page.bringToFront();
     const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
     await cdp.send('Extensions.triggerAction' as never, { id: new URL(ext).host, targetId: targetInfos.find((t) => t.url === url)!.targetId } as never);
     await page.waitForSelector('iris-panel', { state: 'attached' }); // the click opens the menu
+  };
+  const run = async (type: 'capture-full' | 'start-picker') => {
+    await openMenu();
     return popup.evaluate(async ([t, u]) => {
       const tab = (await chrome.tabs.query({})).find((x) => x.url === u)!;
       return chrome.runtime.sendMessage({ type: t, tabId: tab.id });
@@ -112,6 +113,19 @@ try {
   await page.mouse.click(box.x + 2, box.y + 120);
   await page.waitForTimeout(300);
   await shot(page, 'picker');
+  await page.keyboard.press('Escape');
+
+  // The menu on its own, with see-through corners.
+  await refit();
+  await openMenu();
+  const hide = await page.addStyleTag({ content: 'html,body{background:none!important}body{visibility:hidden!important}body *{visibility:hidden!important}' });
+  const bg = await ctx.newCDPSession(page);
+  await bg.send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForTimeout(300);
+  await shot(page, 'popup', (await page.locator('iris-panel').boundingBox())!);
+  await bg.send('Emulation.setDefaultBackgroundColorOverride');
+  await hide.evaluate((el) => (el as Element).remove());
   await page.keyboard.press('Escape');
 
   // Layer list shown beside the demo page in the hero: the real layers of the real capture.

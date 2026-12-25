@@ -129,7 +129,7 @@ Some icons are adapted from the Solar icon set by 480 Design (CC BY 4.0). Manrop
 Iris is independent and not affiliated with Figma, Inc.
 ```
 
-**Images:** `figma-icon-128` (icon), `figma-thumbnail-1920x1080` (thumbnail), `chrome-3-picker` and `chrome-5-plugin` (carousel)
+**Images:** `figma-icon-128` (icon), `figma-thumbnail-1920x1080` (thumbnail), `figma-1` to `figma-4` (carousel, in order)
 
 **Support contact:** https://github.com/anorexus/iris/issues, or an email address
 
